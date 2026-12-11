@@ -50,6 +50,60 @@ export function drawCover(ctx, src, x, y, w, h) {
   ctx.drawImage(src, (sw - cw) / 2, (sh - ch) / 2, cw, ch, x, y, w, h);
 }
 
+/** วาดภาพลงพื้นที่ (x,y,w,h) พร้อมเอฟเฟกต์ฟิลเตอร์ครบชุด (CSS filter + Soft Glow + Tint + Matte + Vignette) */
+export function drawFilteredCover(ctx, src, x, y, w, h, filter) {
+  const f = typeof filter === 'string' ? { css: filter } : filter || {};
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y, w, h);
+  ctx.clip();
+
+  if (SUPPORTS_FILTER && f.css && f.css !== 'none') ctx.filter = f.css;
+  drawCover(ctx, src, x, y, w, h);
+  ctx.filter = 'none';
+
+  if (SUPPORTS_FILTER && f.glow > 0) {
+    const blurPx = Math.max(2, Math.round(Math.min(w, h) * 0.015));
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    ctx.globalAlpha = f.glow;
+    ctx.filter = `blur(${blurPx}px) brightness(1.12) saturate(1.06)`;
+    drawCover(ctx, src, x, y, w, h);
+    ctx.restore();
+  }
+
+  if (f.tint?.color) {
+    ctx.save();
+    ctx.globalCompositeOperation = f.tint.blend || 'soft-light';
+    ctx.fillStyle = f.tint.color;
+    ctx.fillRect(x, y, w, h);
+    ctx.restore();
+  }
+
+  if (f.matte > 0) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighten';
+    const v = Math.round(255 * f.matte);
+    ctx.fillStyle = `rgb(${v}, ${Math.round(v * 0.96)}, ${Math.round(v * 1.04)})`;
+    ctx.fillRect(x, y, w, h);
+    ctx.restore();
+  }
+
+  if (f.vignette > 0) {
+    const cx = x + w / 2;
+    const cy = y + h / 2;
+    const r0 = Math.min(w, h) * 0.36;
+    const r1 = Math.hypot(w, h) * 0.56;
+    const g = ctx.createRadialGradient(cx, cy, r0, cx, cy, r1);
+    g.addColorStop(0, 'rgba(16, 8, 24, 0)');
+    g.addColorStop(1, `rgba(16, 8, 24, ${f.vignette})`);
+    ctx.fillStyle = g;
+    ctx.fillRect(x, y, w, h);
+  }
+
+  ctx.restore();
+}
+
 /**
  * ถ่ายภาพจากวิดีโอ: ตัดกลางตามสัดส่วนช่องรูป (aspect = w/h) ที่ความละเอียดเต็มของกล้อง
  * mirror = true → กลับด้านภาพจริง (ตั้งค่าแยกจากพรีวิวได้)
@@ -139,7 +193,7 @@ async function renderUnit(tpl, shots, opts) {
   ctx.fillStyle = tpl.bg || '#ffffff';
   ctx.fillRect(0, 0, tpl.width, tpl.height);
 
-  if (SUPPORTS_FILTER && opts.filterCss && opts.filterCss !== 'none') ctx.filter = opts.filterCss;
+  const activeFilter = opts.filter || (opts.filterCss ? { css: opts.filterCss } : null);
   tpl.slots.forEach((s, i) => {
     if (!shots[i]) return;
     const r = slotRadius(tpl, s);
@@ -148,13 +202,12 @@ async function renderUnit(tpl, shots, opts) {
       ctx.save();
       roundRectPath(ctx, s.x, s.y, s.w, s.h, r);
       ctx.clip();
-      drawCover(ctx, shots[i], s.x, s.y, s.w, s.h);
+      drawFilteredCover(ctx, shots[i], s.x, s.y, s.w, s.h, activeFilter);
       ctx.restore();
     } else {
-      drawCover(ctx, shots[i], s.x, s.y, s.w, s.h);
+      drawFilteredCover(ctx, shots[i], s.x, s.y, s.w, s.h, activeFilter);
     }
   });
-  ctx.filter = 'none';
 
   const frame = await getFrameImage(tpl);
   if (frame) ctx.drawImage(frame, 0, 0, tpl.width, tpl.height);

@@ -6,7 +6,7 @@ import QRCode from './vendor/qrcode.mjs';
 import { FILTERS } from './layouts.js';
 import { getSettings, onSettingsChange } from './settings.js';
 import { enabledTemplates, loadAllTemplates, onTemplatesChanged } from './templates.js';
-import { captureFromVideo, composeSheet, makePrintCanvas, renderTemplatePreview, scaleCanvas, sharpenCanvas } from './compositor.js';
+import { captureFromVideo, composeSheet, drawFilteredCover, makePrintCanvas, newCanvas, renderTemplatePreview, scaleCanvas, sharpenCanvas } from './compositor.js';
 import * as audio from './audio.js';
 import * as camera from './camera.js';
 import { printImage } from './print.js';
@@ -298,18 +298,57 @@ function renderTemplates() {
 function renderFilters() {
   $('#filterList').innerHTML = FILTERS.map(
     (f) => `
-    <button class="filter-chip text-white ${f.id === state.filter.id ? 'is-selected !bg-white/15' : ''}" data-filter="${f.id}">
-      <canvas class="swatch" width="192" height="128" data-swatch="${f.id}"></canvas>
-      <span class="text-sm font-medium">${esc(f.name)}</span>
+    <button type="button" class="filter-chip text-white ${f.id === state.filter.id ? 'is-selected !bg-white/15' : ''}" data-filter="${f.id}">
+      <canvas class="swatch" width="160" height="108" data-swatch="${f.id}"></canvas>
+      <span class="whitespace-nowrap text-xs font-medium sm:text-sm">${esc(f.name)}</span>
     </button>`,
   ).join('');
   applyFilterToVideos();
+  $('#filterList .is-selected')?.scrollIntoView({ behavior: 'auto', inline: 'center', block: 'nearest' });
+}
+
+function applyFilterOverlay(prefix, f) {
+  const tint = $(`#${prefix}FilterTint`);
+  const matte = $(`#${prefix}FilterMatte`);
+  const vig = $(`#${prefix}FilterVig`);
+  if (tint) {
+    if (f.tint?.color) {
+      tint.style.background = f.glow
+        ? `radial-gradient(circle at 50% 42%, rgba(255,240,248,${(f.glow * 0.75).toFixed(2)}), transparent 70%), ${f.tint.color}`
+        : f.tint.color;
+      tint.style.mixBlendMode = f.tint.blend || 'soft-light';
+    } else if (f.glow) {
+      tint.style.background = `radial-gradient(circle at 50% 42%, rgba(255,244,250,${(f.glow * 0.8).toFixed(2)}), transparent 70%)`;
+      tint.style.mixBlendMode = 'screen';
+    } else {
+      tint.style.background = '';
+      tint.style.mixBlendMode = '';
+    }
+  }
+  if (matte) {
+    if (f.matte > 0) {
+      const v = Math.round(255 * f.matte);
+      matte.style.background = `rgb(${v}, ${Math.round(v * 0.96)}, ${Math.round(v * 1.04)})`;
+      matte.style.mixBlendMode = 'lighten';
+    } else {
+      matte.style.background = '';
+      matte.style.mixBlendMode = '';
+    }
+  }
+  if (vig) {
+    vig.style.background = f.vignette > 0 ? `radial-gradient(ellipse at center, rgba(16,8,24,0) 52%, rgba(16,8,24,${f.vignette}) 100%)` : '';
+  }
 }
 
 function applyFilterToVideos() {
-  const css = state.filter.css === 'none' ? '' : state.filter.css;
+  const f = state.filter || FILTERS[0];
+  const css = f.css === 'none' ? '' : f.css;
   $('#selectVideo').style.filter = css;
   $('#captureVideo').style.filter = css;
+  applyFilterOverlay('select', f);
+  applyFilterOverlay('capture', f);
+  const badge = $('#filterActiveName');
+  if (badge) badge.textContent = f.name;
 }
 
 function renderSelectSummary() {
@@ -328,15 +367,11 @@ function updateSwatches() {
     const f = FILTERS.find((x) => x.id === c.dataset.swatch);
     const ctx = c.getContext('2d');
     ctx.save();
-    ctx.filter = f.css;
     if (mirror) {
       ctx.translate(c.width, 0);
       ctx.scale(-1, 1);
     }
-    const scale = Math.max(c.width / v.videoWidth, c.height / v.videoHeight);
-    const sw = c.width / scale;
-    const sh = c.height / scale;
-    ctx.drawImage(v, (v.videoWidth - sw) / 2, (v.videoHeight - sh) / 2, sw, sh, 0, 0, c.width, c.height);
+    drawFilteredCover(ctx, v, 0, 0, c.width, c.height, f);
     ctx.restore();
   });
 }
@@ -380,7 +415,7 @@ function renderShotList() {
       const done = state.shots[i];
       const current = i === state.shotIndex && !done && state.capturing;
       return `<div class="relative w-full shrink-0 overflow-hidden rounded-2xl ${current ? 'ring-4 ring-pink-400 shadow-[0_0_30px_rgba(236,72,153,.5)]' : 'ring-1 ring-white/15'} bg-white/5" style="aspect-ratio:${s.w}/${s.h}">
-        ${done ? `<img src="${done.__thumb}" class="h-full w-full object-cover animate-pop-in" style="filter:${state.filter.css === 'none' ? 'none' : state.filter.css}" alt="">` : `<div class="grid h-full place-items-center text-4xl font-bold text-white/30">${i + 1}</div>`}
+        ${done ? `<img src="${done.__thumb}" class="h-full w-full object-cover animate-pop-in" alt="">` : `<div class="grid h-full place-items-center text-4xl font-bold text-white/30">${i + 1}</div>`}
       </div>`;
     })
     .join('');
@@ -446,7 +481,9 @@ async function runCapture() {
       if (!video.videoWidth) throw new Error('ไม่มีภาพจากกล้อง');
       const shot = await flashAndCapture(tpl.slots[i]);
       if (S().capture.sharpen !== false) sharpenCanvas(shot, 0.22); // เว็บแคมมักภาพนุ่ม → เพิ่มความคมเล็กน้อย
-      shot.__thumb = scaleCanvas(shot, 240).toDataURL('image/jpeg', 0.7);
+      const thumbCv = newCanvas(240, Math.round((240 * shot.height) / shot.width));
+      drawFilteredCover(thumbCv.getContext('2d'), shot, 0, 0, thumbCv.width, thumbCv.height, state.filter);
+      shot.__thumb = thumbCv.toDataURL('image/jpeg', 0.72);
       state.shots.push(shot);
       renderShotList();
       await sleep(Math.max(300, S().capture.betweenShots * 1000));
@@ -476,6 +513,7 @@ async function finishCapture() {
     const tpl = state.template;
     const createdAt = new Date();
     const sheet = await composeSheet(tpl, state.shots, {
+      filter: state.filter,
       filterCss: state.filter.css,
       drawText: s.templates.drawText,
       eventName: s.eventName,
@@ -797,9 +835,12 @@ function bindEvents() {
       c.classList.toggle('is-selected', on);
       c.classList.toggle('!bg-white/15', on);
     });
+    chip.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
     applyFilterToVideos();
     renderSelectSummary();
   });
+  $('#btnFilterPrev').addEventListener('click', () => $('#filterList').scrollBy({ left: -240, behavior: 'smooth' }));
+  $('#btnFilterNext').addEventListener('click', () => $('#filterList').scrollBy({ left: 240, behavior: 'smooth' }));
   $('#btnBeginCapture').addEventListener('click', () => {
     audio.unlockAudio();
     go('capture');
