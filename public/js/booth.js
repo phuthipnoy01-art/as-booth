@@ -1,0 +1,869 @@
+// ─────────────────────────────────────────────────────────────
+//  AS-Booth — หน้าตู้ถ่ายรูป (Kiosk)
+//  โฟลว์:  หน้าแรก → (กรอกชื่อ) → เลือกกรอบ/ฟิลเตอร์ → ถ่าย 3-2-1 → ผลลัพธ์ (QR / ปริ้นต์)
+// ─────────────────────────────────────────────────────────────
+import QRCode from './vendor/qrcode.mjs';
+import { FILTERS } from './layouts.js';
+import { getSettings, onSettingsChange } from './settings.js';
+import { enabledTemplates, loadAllTemplates, onTemplatesChanged } from './templates.js';
+import { captureFromVideo, composeSheet, makePrintCanvas, renderTemplatePreview, scaleCanvas, sharpenCanvas } from './compositor.js';
+import * as audio from './audio.js';
+import * as camera from './camera.js';
+import { printImage } from './print.js';
+import { Uploader } from './uploader.js';
+import { OnScreenKeyboard } from './keyboard.js';
+import { hydrateIcons, icon } from './icons.js';
+import { initAdmin } from './admin.js';
+import {
+  $,
+  $$,
+  canvasToBlob,
+  downloadBlob,
+  esc,
+  fileStamp,
+  keepScreenAwake,
+  newPhotoId,
+  publicUrl,
+  randomString,
+  registerServiceWorker,
+  sleep,
+  toast,
+} from './util.js';
+
+const S = () => getSettings();
+const uploader = new Uploader();
+
+const state = {
+  screen: 'attract',
+  templates: [],
+  template: null,
+  filter: FILTERS[0],
+  nickname: '',
+  show: true,
+  shots: [],
+  shotIndex: 0,
+  capturing: false,
+  abortCapture: false,
+  result: null,
+  copies: 1,
+  printing: false,
+  camera: { ok: false, demo: false, error: '' },
+  forceDemo: false, // กดปุ่ม "ใช้กล้องจำลอง" (ไม่บันทึกลงการตั้งค่า)
+  adminOpen: false,
+  autoPrintTimer: null,
+  autoPrintTick: null,
+  swatchTimer: null,
+  osk: null,
+};
+
+let lastActivity = Date.now();
+let lastCameraKey = JSON.stringify(getSettings().camera);
+const previewCache = new Map();
+
+// ═════════ Screens ═════════
+const SCREENS = ['attract', 'checkin', 'select', 'capture', 'result'];
+const VIDEO_FOR = { attract: '#attractVideo, #attractLens', select: '#selectVideo', capture: '#captureVideo' };
+
+function go(name) {
+  for (const s of SCREENS) {
+    const sec = $(`#screen-${s}`);
+    const on = s === name;
+    sec.hidden = !on;
+    if (on) {
+      sec.classList.remove('is-entering');
+      void sec.offsetWidth;
+      sec.classList.add('is-entering');
+    }
+  }
+  const prev = state.screen;
+  state.screen = name;
+  lastActivity = Date.now();
+  if (prev === 'select') stopSwatches();
+  attachVideoFor(name);
+  renderSteps();
+  ({ attract: enterAttract, checkin: enterCheckin, select: enterSelect, result: enterResult })[name]?.();
+}
+
+function attachVideoFor(name) {
+  for (const [scr, sel] of Object.entries(VIDEO_FOR)) {
+    $$(sel).forEach((v) => (scr === name ? camera.attachVideo(v) : camera.detachVideo(v)));
+  }
+}
+
+function applyMirror() {
+  $$('.mirrorable').forEach((v) => v.classList.toggle('mirror', !!S().camera.mirrorPreview));
+}
+
+function renderSteps() {
+  const steps = [
+    ...(S().checkin.enabled ? [['checkin', 'ข้อมูล']] : []),
+    ['select', 'เลือกกรอบ'],
+    ['capture', 'ถ่ายรูป'],
+    ['result', 'รับรูป'],
+  ];
+  $$('nav.steps').forEach((nav) => {
+    const cur = steps.findIndex(([k]) => k === nav.dataset.current);
+    nav.innerHTML = steps
+      .map(([, label], i) => {
+        const cls = i === cur ? 'is-active' : i < cur ? 'is-done' : '';
+        const mark = i < cur ? icon('check', 'w-5 h-5') : i + 1;
+        return `<span class="step-dot ${cls}"><b>${mark}</b><span class="hidden lg:inline">${label}</span></span>`;
+      })
+      .join('');
+  });
+}
+
+function applyBranding() {
+  const s = S();
+  $$('[data-text]').forEach((el) => {
+    el.textContent = s[el.dataset.text] || '';
+  });
+  document.title = `${s.brandName} — ${s.eventName}`;
+}
+
+// ═════════ Camera ═════════
+async function initCamera() {
+  const c = S().camera;
+  try {
+    const info = await camera.startCamera({
+      deviceId: c.deviceId,
+      resolution: c.resolution,
+      demo: c.demo || state.forceDemo,
+      onEnded: () => {
+        state.camera = { ok: false, demo: false, error: 'กล้องหลุดการเชื่อมต่อ' };
+        renderCameraState();
+        toast('กล้องหลุดการเชื่อมต่อ กำลังลองใหม่…', 'warn');
+        setTimeout(initCamera, 2500);
+      },
+    });
+    state.camera = { ok: true, demo: info.demo, error: '' };
+    attachVideoFor(state.screen);
+  } catch (err) {
+    console.warn(err);
+    state.camera = { ok: false, demo: false, error: camera.cameraErrorMessage(err) };
+  }
+  applyMirror();
+  renderCameraState();
+}
+
+function renderCameraState() {
+  const box = $('#cameraError');
+  box.hidden = state.camera.ok;
+  $('#cameraErrorMsg').textContent = state.camera.error;
+  renderStatusBar();
+}
+
+// ═════════ Status bar (หน้าแรก) ═════════
+function pill(iconName, text, tone = 'white') {
+  const tones = {
+    white: 'bg-white/10 text-white/80',
+    green: 'bg-emerald-500/20 text-emerald-200',
+    amber: 'bg-amber-500/20 text-amber-200',
+    red: 'bg-rose-500/20 text-rose-200',
+  };
+  return `<span class="chip ${tones[tone]} ring-1 ring-white/10">${icon(iconName, 'w-4 h-4')}${esc(text)}</span>`;
+}
+
+function renderStatusBar() {
+  const s = S();
+  const st = uploader.status();
+  const parts = [];
+  if (!s.delivery.upload) parts.push(pill('cloud', 'ปิดการอัปโหลด (ออฟไลน์ล้วน)', 'white'));
+  else parts.push(st.online ? pill('wifi', 'ออนไลน์', 'green') : pill('wifiOff', 'ออฟไลน์ — ยังถ่าย/ปริ้นต์ได้', 'amber'));
+  if (st.pending > 0) parts.push(pill('cloud', `รออัปโหลด ${st.pending} ภาพ`, 'amber'));
+  parts.push(
+    state.camera.ok
+      ? pill('camera', state.camera.demo ? 'กล้องจำลอง' : 'กล้องพร้อม', state.camera.demo ? 'amber' : 'green')
+      : pill('camera', 'กล้องไม่พร้อม', 'red'),
+  );
+  parts.push(pill('printer', `${s.print.paper === 'a4' ? 'A4 (2 รูป)' : '4x6'}${s.print.autoPrint ? ' · อัตโนมัติ' : ''}`));
+  $('#statusBar').innerHTML = parts.join('');
+}
+
+function tickClock() {
+  $('#clock').textContent = new Date().toLocaleString('th-TH', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+// ═════════ 1) Attract ═════════
+function enterAttract() {
+  renderStatusBar();
+}
+
+async function startSession() {
+  audio.unlockAudio();
+  audio.tap();
+  if (!state.camera.ok) {
+    await initCamera();
+    if (!state.camera.ok) {
+      toast(state.camera.error || 'กล้องยังไม่พร้อม', 'error', 5000);
+      return;
+    }
+  }
+  const s = S();
+  state.nickname = '';
+  state.show = s.checkin.defaultShow;
+  state.shots = [];
+  state.filter = FILTERS.find((f) => f.id === s.defaultFilter) || FILTERS[0];
+  const list = enabledTemplates(state.templates);
+  state.template = list.find((t) => t.id === s.templates.defaultId) || list[0];
+  go(s.checkin.enabled ? 'checkin' : 'select');
+}
+
+// ═════════ 2) Check-in ═════════
+const isTouch = () => matchMedia('(pointer: coarse)').matches;
+
+function setOskVisible(on) {
+  const box = $('#osk');
+  const input = $('#nicknameInput');
+  if (on && !state.osk) state.osk = new OnScreenKeyboard(box, input);
+  box.hidden = !on;
+  input.inputMode = on ? 'none' : 'text'; // ซ่อนคีย์บอร์ดของระบบเมื่อใช้คีย์บอร์ดบนจอ
+}
+
+function enterCheckin() {
+  const input = $('#nicknameInput');
+  input.value = state.nickname;
+  $('#showOnDisplayInput').checked = state.show;
+  setOskVisible(isTouch());
+  setTimeout(() => input.focus({ preventScroll: true }), 150);
+}
+
+function submitCheckin(skip = false) {
+  state.nickname = skip ? '' : $('#nicknameInput').value.trim().slice(0, 30);
+  state.show = $('#showOnDisplayInput').checked;
+  $('#nicknameInput').blur();
+  go('select');
+}
+
+// ═════════ 3) Select template & filter ═════════
+function previewKey(t) {
+  const s = S();
+  return `${t.id}:${t.updatedAt || ''}:${s.eventName}:${s.brandName}:${s.templates.drawText}`;
+}
+
+async function getPreview(t) {
+  const key = previewKey(t);
+  if (!previewCache.has(key)) {
+    const s = S();
+    previewCache.set(
+      key,
+      renderTemplatePreview(t, { drawText: s.templates.drawText, eventName: s.eventName, brandName: s.brandName }, 400)
+        .then((c) => c.toDataURL('image/jpeg', 0.85))
+        .catch(() => ''),
+    );
+  }
+  return previewCache.get(key);
+}
+
+function renderTemplates() {
+  const list = enabledTemplates(state.templates);
+  if (!state.template || !list.some((t) => t.id === state.template.id)) {
+    state.template = list.find((t) => t.id === S().templates.defaultId) || list[0];
+  }
+  const box = $('#templateList');
+  box.innerHTML = list
+    .map(
+      (t) => `
+      <button class="option-card ${t.id === state.template.id ? 'is-selected' : ''}" data-tpl="${esc(t.id)}">
+        <div class="relative aspect-[2/3] w-full overflow-hidden rounded-2xl bg-gradient-to-br from-pink-50 to-purple-50">
+          <img data-preview="${esc(t.id)}" class="absolute inset-0 h-full w-full object-contain p-1 opacity-0 drop-shadow-md transition-opacity duration-300" alt="" />
+        </div>
+        <div class="mt-3 px-1">
+          <div class="text-lg font-semibold leading-tight">${esc(t.name)}</div>
+          <div class="text-sm text-ink-500">${esc(t.description || '')}</div>
+        </div>
+        <span class="chip absolute left-5 top-5 bg-ink-900/75 px-3 py-1 text-xs text-white">${icon('camera', 'w-3.5 h-3.5')} ${t.slots.length} ภาพ</span>
+        <span class="check">${icon('check', 'w-5 h-5')}</span>
+      </button>`,
+    )
+    .join('');
+  list.forEach(async (t) => {
+    const url = await getPreview(t);
+    const img = box.querySelector(`img[data-preview="${CSS.escape(t.id)}"]`);
+    if (img && url) {
+      img.src = url;
+      img.classList.remove('opacity-0');
+    }
+  });
+  renderSelectSummary();
+}
+
+function renderFilters() {
+  $('#filterList').innerHTML = FILTERS.map(
+    (f) => `
+    <button class="filter-chip text-white ${f.id === state.filter.id ? 'is-selected !bg-white/15' : ''}" data-filter="${f.id}">
+      <canvas class="swatch" width="192" height="128" data-swatch="${f.id}"></canvas>
+      <span class="text-sm font-medium">${esc(f.name)}</span>
+    </button>`,
+  ).join('');
+  applyFilterToVideos();
+}
+
+function applyFilterToVideos() {
+  const css = state.filter.css === 'none' ? '' : state.filter.css;
+  $('#selectVideo').style.filter = css;
+  $('#captureVideo').style.filter = css;
+}
+
+function renderSelectSummary() {
+  const t = state.template;
+  const nick = state.nickname ? ` · ${state.nickname}` : '';
+  $('#selectSummary').innerHTML = t
+    ? `กรอบ: <b>${esc(t.name)}</b> · ฟิลเตอร์: <b>${esc(state.filter.name)}</b>${esc(nick)}`
+    : '';
+}
+
+function updateSwatches() {
+  const v = $('#selectVideo');
+  if (!v.videoWidth) return;
+  const mirror = S().camera.mirrorPreview;
+  $$('canvas[data-swatch]').forEach((c) => {
+    const f = FILTERS.find((x) => x.id === c.dataset.swatch);
+    const ctx = c.getContext('2d');
+    ctx.save();
+    ctx.filter = f.css;
+    if (mirror) {
+      ctx.translate(c.width, 0);
+      ctx.scale(-1, 1);
+    }
+    const scale = Math.max(c.width / v.videoWidth, c.height / v.videoHeight);
+    const sw = c.width / scale;
+    const sh = c.height / scale;
+    ctx.drawImage(v, (v.videoWidth - sw) / 2, (v.videoHeight - sh) / 2, sw, sh, 0, 0, c.width, c.height);
+    ctx.restore();
+  });
+}
+
+function startSwatches() {
+  stopSwatches();
+  updateSwatches();
+  state.swatchTimer = setInterval(updateSwatches, 600);
+}
+function stopSwatches() {
+  clearInterval(state.swatchTimer);
+  state.swatchTimer = null;
+}
+
+function enterSelect() {
+  renderTemplates();
+  renderFilters();
+  startSwatches();
+}
+
+// ═════════ 4) Capture ═════════
+function layoutStage() {
+  const slot = state.template.slots[Math.min(state.shotIndex, state.template.slots.length - 1)];
+  const area = $('#captureArea').getBoundingClientRect();
+  const aspect = slot.w / slot.h;
+  let w = area.width;
+  let h = w / aspect;
+  if (h > area.height) {
+    h = area.height;
+    w = h * aspect;
+  }
+  const stage = $('#captureStage');
+  stage.style.width = `${Math.floor(w)}px`;
+  stage.style.height = `${Math.floor(h)}px`;
+}
+
+function renderShotList() {
+  const tpl = state.template;
+  $('#shotList').innerHTML = tpl.slots
+    .map((s, i) => {
+      const done = state.shots[i];
+      const current = i === state.shotIndex && !done && state.capturing;
+      return `<div class="relative w-full shrink-0 overflow-hidden rounded-2xl ${current ? 'ring-4 ring-pink-400 shadow-[0_0_30px_rgba(236,72,153,.5)]' : 'ring-1 ring-white/15'} bg-white/5" style="aspect-ratio:${s.w}/${s.h}">
+        ${done ? `<img src="${done.__thumb}" class="h-full w-full object-cover animate-pop-in" style="filter:${state.filter.css === 'none' ? 'none' : state.filter.css}" alt="">` : `<div class="grid h-full place-items-center text-4xl font-bold text-white/30">${i + 1}</div>`}
+      </div>`;
+    })
+    .join('');
+}
+
+function showCount(text, animate = true) {
+  const el = $('#countdownNum');
+  el.textContent = text;
+  el.classList.remove('animate-count');
+  if (animate) {
+    void el.offsetWidth;
+    el.classList.add('animate-count');
+  }
+}
+
+async function flashAndCapture(slot) {
+  const flash = $('#flash');
+  const s = S();
+  if (s.capture.flash) {
+    flash.classList.remove('animate-flash');
+    flash.style.opacity = '1'; // จอขาวสว่างเพิ่มแสงที่หน้า
+    await sleep(110); // ให้กล้องรับแสงสักครู่ (≈3 เฟรม)
+  }
+  audio.shutter();
+  const video = $('#captureVideo');
+  const shot = captureFromVideo(video, slot.w / slot.h, s.camera.mirrorOutput);
+  if (s.capture.flash) {
+    flash.style.opacity = '';
+    void flash.offsetWidth;
+    flash.classList.add('animate-flash'); // จางหายใน 200ms
+  }
+  return shot;
+}
+
+async function runCapture() {
+  const tpl = state.template;
+  state.shots = [];
+  state.shotIndex = 0;
+  state.capturing = true;
+  state.abortCapture = false;
+  applyFilterToVideos();
+  try {
+    for (let i = 0; i < tpl.slots.length; i++) {
+      state.shotIndex = i;
+      layoutStage();
+      renderShotList();
+      $('#shotBadge').textContent = `ภาพที่ ${i + 1}/${tpl.slots.length}`;
+      $('#getReady').textContent = i === 0 ? 'เตรียมตัว… มองที่กล้องเลย!' : 'เปลี่ยนท่าได้เลย! 🎉';
+      showCount('', false);
+      await sleep(i === 0 ? 1000 : 600);
+      if (state.abortCapture) return;
+
+      for (let n = S().capture.countdown; n >= 1; n--) {
+        showCount(String(n));
+        audio.beep(n === 1);
+        await sleep(1000);
+        if (state.abortCapture) return;
+      }
+      showCount('', false);
+      $('#getReady').textContent = 'ยิ้ม! 😁';
+
+      const video = $('#captureVideo');
+      if (!video.videoWidth) throw new Error('ไม่มีภาพจากกล้อง');
+      const shot = await flashAndCapture(tpl.slots[i]);
+      if (S().capture.sharpen !== false) sharpenCanvas(shot, 0.22); // เว็บแคมมักภาพนุ่ม → เพิ่มความคมเล็กน้อย
+      shot.__thumb = scaleCanvas(shot, 240).toDataURL('image/jpeg', 0.7);
+      state.shots.push(shot);
+      renderShotList();
+      await sleep(Math.max(300, S().capture.betweenShots * 1000));
+      if (state.abortCapture) return;
+    }
+    await finishCapture();
+  } catch (err) {
+    console.error(err);
+    toast(`ถ่ายภาพไม่สำเร็จ: ${err.message}`, 'error', 4000);
+    go('select');
+  } finally {
+    state.capturing = false;
+    showCount('', false);
+  }
+}
+
+function cancelCapture() {
+  state.abortCapture = true;
+  state.capturing = false;
+  go('select');
+}
+
+async function finishCapture() {
+  $('#processing').hidden = false;
+  try {
+    const s = S();
+    const tpl = state.template;
+    const createdAt = new Date();
+    const sheet = await composeSheet(tpl, state.shots, {
+      filterCss: state.filter.css,
+      drawText: s.templates.drawText,
+      eventName: s.eventName,
+      brandName: s.brandName,
+      date: createdAt,
+      // คมชัดสูง: 2400x3600 (Strip 1200x3600) — เก็บรายละเอียดจากกล้องครบ ไม่ถูกย่อ
+      scale: s.delivery.quality === 'standard' ? 1 : 2,
+    });
+    // ไฟล์ดิจิทัล: 4x6 = 1200x1800 · Photo Strip = แถบเดี่ยว 2x6 (600x1800) ตามการตั้งค่า
+    const digital = sheet.strip && s.delivery.stripSingle !== false ? sheet.strip : sheet;
+    // ภาพปริ้นต์: กระดาษ 4x6 เสมอ (Strip วางคู่ 2 แถบ + เส้นประตัดกลาง)
+    const printCanvas = makePrintCanvas(sheet, tpl, { cutLine: s.print.stripCutLine });
+    const blob = await canvasToBlob(digital, 'image/jpeg', 0.93);
+    const thumb = await canvasToBlob(scaleCanvas(digital, digital === sheet ? 400 : 300), 'image/jpeg', 0.8);
+    const printBlob = printCanvas === digital ? blob : await canvasToBlob(printCanvas, 'image/jpeg', 0.95);
+
+    state.result = {
+      id: newPhotoId(createdAt),
+      token: randomString(24),
+      blob,
+      thumb,
+      layout: tpl.id,
+      isStrip: tpl.kind === 'strip',
+      createdAt: createdAt.toISOString(),
+      digitalUrl: URL.createObjectURL(blob),
+      printUrl: URL.createObjectURL(printBlob),
+      uploadStatus: 'idle',
+      prints: 0,
+    };
+    state.shots = [];
+    audio.chime();
+    go('result');
+  } finally {
+    $('#processing').hidden = true;
+  }
+}
+
+// ═════════ 5) Result & Delivery ═════════
+const UPLOAD_UI = {
+  idle: '',
+  uploading: `<span class="inline-flex items-center gap-2 text-ink-600"><span class="h-4 w-4 rounded-full border-2 border-pink-500 border-t-transparent animate-spin-slow"></span> กำลังอัปโหลดภาพ…</span>`,
+  uploaded: `<span class="font-semibold text-emerald-600">✓ พร้อมแล้ว! สแกนเพื่อบันทึกภาพลงมือถือ</span>`,
+  queued: `<span class="text-amber-700">⚠ เน็ตหลุด — บันทึกภาพไว้ในเครื่องแล้ว<br/>ระบบจะอัปโหลดให้อัตโนมัติ สแกนเก็บไว้ก่อนได้เลย</span>`,
+  rejected: `<span class="text-rose-600">อัปโหลดไม่สำเร็จ — กรุณาแจ้งเจ้าหน้าที่</span>`,
+};
+
+function renderUploadStatus() {
+  if (!state.result) return;
+  $('#uploadStatus').innerHTML = UPLOAD_UI[state.result.uploadStatus] || '';
+}
+
+async function renderQr() {
+  const s = S();
+  const r = state.result;
+  $('#qrCard').hidden = !s.delivery.upload;
+  if (!s.delivery.upload) return;
+  const canvas = $('#qrCanvas');
+  const url = publicUrl(`/view?id=${encodeURIComponent(r.id)}`, s.delivery.publicBaseUrl);
+  try {
+    await QRCode.toCanvas(canvas, url, { width: 480, margin: 1, errorCorrectionLevel: 'M', color: { dark: '#0f172a', light: '#ffffff' } });
+  } catch (err) {
+    console.error(err);
+  }
+  canvas.style.width = '';
+  canvas.style.height = '';
+}
+
+async function startUpload() {
+  const r = state.result;
+  if (!S().delivery.upload) {
+    r.uploadStatus = 'idle';
+    return;
+  }
+  r.uploadStatus = 'uploading';
+  renderUploadStatus();
+  const status = await uploader.submit({
+    id: r.id,
+    token: r.token,
+    blob: r.blob,
+    thumb: r.thumb,
+    meta: { nickname: state.nickname, show: state.show, createdAt: r.createdAt, layout: r.layout },
+  });
+  if (state.result?.id === r.id) {
+    r.uploadStatus = status;
+    renderUploadStatus();
+  }
+}
+
+function saveLocal() {
+  const r = state.result;
+  if (!r) return;
+  downloadBlob(r.blob, `AS-Booth_${fileStamp(new Date(r.createdAt))}.jpg`);
+}
+
+function renderCopies() {
+  $$('#copiesToggle [data-copies]').forEach((b) => {
+    const on = Number(b.dataset.copies) === state.copies;
+    b.className = `rounded-lg px-4 py-2 text-lg font-semibold transition ${on ? 'bg-white text-pink-600 shadow' : 'text-ink-500'}`;
+  });
+}
+
+function renderPrintCard() {
+  const r = state.result;
+  const max = S().print.maxPrints;
+  const btn = $('#btnPrint');
+  const left = Math.max(0, max - r.prints);
+  btn.disabled = state.printing || left <= 0;
+  btn.innerHTML = state.printing
+    ? `<span class="h-7 w-7 rounded-full border-4 border-white/40 border-t-white animate-spin-slow"></span> กำลังส่งไปปริ้นต์…`
+    : left <= 0
+      ? `${icon('check', 'w-8 h-8')} ปริ้นต์ครบแล้ว`
+      : `${icon('printer', 'w-8 h-8')} ${r.prints ? 'ปริ้นต์อีกครั้ง' : 'ปริ้นต์เลย'}`;
+}
+
+async function doPrint() {
+  const r = state.result;
+  if (!r || state.printing) return;
+  cancelAutoPrint();
+  if (r.prints >= S().print.maxPrints) return;
+  state.printing = true;
+  renderPrintCard();
+  $('#printStatus').textContent = '';
+  try {
+    const ok = await printImage(r.printUrl, { ...S().print, copies: state.copies });
+    if (ok) {
+      r.prints += 1;
+      $('#printStatus').textContent = `ส่งไปปริ้นต์แล้ว ${state.copies} ใบ ✓ รอรับภาพที่เครื่องปริ้นต์ได้เลย`;
+    }
+  } catch (err) {
+    $('#printStatus').textContent = `ปริ้นต์ไม่สำเร็จ: ${err.message}`;
+  } finally {
+    state.printing = false;
+    lastActivity = Date.now();
+    renderPrintCard();
+  }
+}
+
+function startAutoPrint() {
+  const sec = Math.max(0, Number(S().print.autoPrintDelay) || 0);
+  if (sec === 0) {
+    doPrint();
+    return;
+  }
+  const bar = $('#autoPrintBar');
+  const prog = $('#autoPrintProgress');
+  bar.hidden = false;
+  prog.style.animationDuration = `${sec}s`;
+  prog.classList.remove('progress-bar');
+  void prog.offsetWidth;
+  prog.classList.add('progress-bar');
+  let left = sec;
+  $('#autoPrintSec').textContent = left;
+  state.autoPrintTick = setInterval(() => {
+    left -= 1;
+    $('#autoPrintSec').textContent = Math.max(0, left);
+  }, 1000);
+  state.autoPrintTimer = setTimeout(() => {
+    cancelAutoPrint();
+    doPrint();
+  }, sec * 1000);
+}
+
+function cancelAutoPrint() {
+  clearTimeout(state.autoPrintTimer);
+  clearInterval(state.autoPrintTick);
+  state.autoPrintTimer = null;
+  state.autoPrintTick = null;
+  $('#autoPrintBar').hidden = true;
+}
+
+function enterResult() {
+  const r = state.result;
+  if (!r) return go('attract');
+  const img = $('#resultImg');
+  img.src = r.digitalUrl;
+  img.classList.remove('animate-pop-in');
+  void img.offsetWidth;
+  img.classList.add('animate-pop-in');
+  state.copies = S().print.copies;
+  renderCopies();
+  renderPrintCard();
+  $('#printStatus').textContent = '';
+  $('#printHint').hidden = !r.isStrip;
+  renderUploadStatus();
+  renderQr();
+  startUpload();
+  if (S().delivery.autoSave) saveLocal();
+  if (S().print.autoPrint) startAutoPrint();
+}
+
+function releaseResult() {
+  const r = state.result;
+  if (!r) return;
+  state.result = null;
+  setTimeout(() => {
+    URL.revokeObjectURL(r.digitalUrl);
+    URL.revokeObjectURL(r.printUrl);
+  }, 15_000);
+}
+
+async function retake() {
+  const r = state.result;
+  if (!r) return;
+  cancelAutoPrint();
+  uploader.discard(r.id); // ลบภาพเดิมออกจากคิว/เซิร์ฟเวอร์
+  releaseResult();
+  go('capture');
+  runCapture();
+}
+
+function resetToAttract() {
+  cancelAutoPrint();
+  state.abortCapture = true;
+  releaseResult();
+  state.shots = [];
+  state.nickname = '';
+  $('#idleWarn').hidden = true;
+  go('attract');
+}
+
+// ═════════ Auto-Reset (ไม่มีการใช้งาน) ═════════
+function idleLoop() {
+  const warn = $('#idleWarn');
+  if (state.adminOpen || state.screen === 'attract' || state.capturing || state.printing || !$('#processing').hidden) {
+    warn.hidden = true;
+    return;
+  }
+  const limit = Math.max(15, Number(S().autoResetSec) || 45);
+  const left = limit - (Date.now() - lastActivity) / 1000;
+  if (left <= 0) {
+    resetToAttract();
+  } else if (left <= 10) {
+    warn.hidden = false;
+    $('#idleSec').textContent = Math.ceil(left);
+  } else {
+    warn.hidden = true;
+  }
+}
+
+// ═════════ Events ═════════
+function bindEvents() {
+  ['pointerdown', 'keydown', 'touchstart'].forEach((ev) =>
+    window.addEventListener(
+      ev,
+      () => {
+        lastActivity = Date.now();
+      },
+      { passive: true, capture: true },
+    ),
+  );
+  document.addEventListener('contextmenu', (e) => {
+    if (!state.adminOpen) e.preventDefault();
+  });
+
+  $('#btnStart').addEventListener('click', startSession);
+  $('#btnRetryCamera').addEventListener('click', initCamera);
+  $('#btnDemoCamera').addEventListener('click', async () => {
+    state.forceDemo = true;
+    await initCamera();
+  });
+
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('[data-action]');
+    if (!a) return;
+    const act = a.dataset.action;
+    if (act === 'home') resetToAttract();
+    if (act === 'back-select') S().checkin.enabled ? go('checkin') : resetToAttract();
+    if (act === 'stay') {
+      lastActivity = Date.now();
+      $('#idleWarn').hidden = true;
+    }
+  });
+
+  // Check-in
+  $('#btnSkipCheckin').addEventListener('click', () => submitCheckin(true));
+  $('#btnNextCheckin').addEventListener('click', () => submitCheckin(false));
+  $('#nicknameInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') submitCheckin(false);
+  });
+  $('#btnToggleOsk').addEventListener('click', () => setOskVisible($('#osk').hidden));
+
+  // Select
+  $('#templateList').addEventListener('click', (e) => {
+    const card = e.target.closest('[data-tpl]');
+    if (!card) return;
+    audio.tap();
+    state.template = state.templates.find((t) => t.id === card.dataset.tpl) || state.template;
+    $$('#templateList .option-card').forEach((c) => c.classList.toggle('is-selected', c === card));
+    renderSelectSummary();
+  });
+  $('#filterList').addEventListener('click', (e) => {
+    const chip = e.target.closest('[data-filter]');
+    if (!chip) return;
+    audio.tap();
+    state.filter = FILTERS.find((f) => f.id === chip.dataset.filter) || FILTERS[0];
+    $$('#filterList .filter-chip').forEach((c) => {
+      const on = c === chip;
+      c.classList.toggle('is-selected', on);
+      c.classList.toggle('!bg-white/15', on);
+    });
+    applyFilterToVideos();
+    renderSelectSummary();
+  });
+  $('#btnBeginCapture').addEventListener('click', () => {
+    audio.unlockAudio();
+    go('capture');
+    runCapture();
+  });
+
+  // Capture
+  $('#btnCancelCapture').addEventListener('click', cancelCapture);
+  window.addEventListener('resize', () => {
+    if (state.screen === 'capture') layoutStage();
+  });
+
+  // Result
+  $('#copiesToggle').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-copies]');
+    if (!b) return;
+    state.copies = Number(b.dataset.copies);
+    renderCopies();
+  });
+  $('#btnPrint').addEventListener('click', doPrint);
+  $('#btnRetake').addEventListener('click', retake);
+  $('#btnDone').addEventListener('click', resetToAttract);
+  $('#btnSaveLocal').addEventListener('click', () => {
+    saveLocal();
+    toast('บันทึกไฟล์ลงโฟลเดอร์ Downloads แล้ว', 'success');
+  });
+}
+
+// ═════════ Init ═════════
+async function reloadTemplates() {
+  state.templates = await loadAllTemplates();
+  previewCache.clear();
+  if (state.screen === 'select') renderTemplates();
+}
+
+async function init() {
+  hydrateIcons();
+  applyBranding();
+  applyMirror();
+  audio.configureAudio(S().capture);
+  bindEvents();
+  renderSteps();
+  tickClock();
+  setInterval(tickClock, 15_000);
+  setInterval(idleLoop, 250);
+
+  state.templates = await loadAllTemplates();
+
+  onSettingsChange((s, path) => {
+    applyBranding();
+    applyMirror();
+    audio.configureAudio(s.capture);
+    renderStatusBar();
+    renderSteps();
+    if (path === '*' || /^(eventName|brandName|templates)/.test(path)) previewCache.clear();
+    // ตั้งค่ากล้องจากแท็บ /admin อื่น → เริ่มกล้องใหม่
+    const camKey = JSON.stringify(s.camera);
+    if (path === '*' && camKey !== lastCameraKey && !state.adminOpen && !state.capturing) {
+      lastCameraKey = camKey;
+      initCamera();
+    }
+  });
+  uploader.onStatus(renderStatusBar);
+  onTemplatesChanged(reloadTemplates);
+
+  initAdmin({
+    uploader,
+    getTemplates: () => state.templates,
+    reloadTemplates,
+    restartCamera: () => {
+      state.forceDemo = false;
+      return initCamera();
+    },
+    getLastResult: () => state.result,
+    onOpenChange: (open) => {
+      state.adminOpen = open;
+      lastActivity = Date.now();
+      if (!open && state.screen === 'select') renderTemplates();
+    },
+  });
+
+  go('attract');
+  await initCamera();
+  keepScreenAwake();
+  registerServiceWorker();
+  uploader.flush();
+}
+
+init();

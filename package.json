@@ -1,0 +1,24 @@
+{
+  "name": "as-booth",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AS-Booth — DIY Web Photo Booth + Live Display บน Cloudflare Pages + R2 (Free Tier)",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler pages dev",
+    "dev:lan": "wrangler pages dev --ip 0.0.0.0",
+    "build": "npm run build:vendor && npm run build:css",
+    "build:css": "tailwindcss -i ./src/styles.css -o ./public/css/app.css --minify",
+    "watch:css": "tailwindcss -i ./src/styles.css -o ./public/css/app.css --watch",
+    "build:vendor": "node scripts/build-vendor.mjs",
+    "frames": "node scripts/make-frames.mjs",
+    "deploy": "wrangler pages deploy"
+  },
+  "devDependencies": {
+    "@fontsource/prompt": "^5.2.5",
+    "esbuild": "^0.25.0",
+    "qrcode": "^1.5.4",
+    "tailwindcss": "^3.4.17",
+    "wrangler": "^4.20.0"
+  }
+}

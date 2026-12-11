@@ -1,0 +1,19 @@
+# ─────────────────────────────────────────────────────────────
+#  AS-Booth — Cloudflare Pages configuration
+#  เอกสาร: https://developers.cloudflare.com/pages/functions/wrangler-configuration/
+# ─────────────────────────────────────────────────────────────
+name = "as-booth"
+compatibility_date = "2026-10-01"
+pages_build_output_dir = "./public"
+
+# R2 bucket สำหรับเก็บภาพ (.jpg) + Custom Metadata
+#   สร้างด้วย:  npx wrangler r2 bucket create as-booth-photos
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "as-booth-photos"
+
+# ค่าที่ไม่ลับใส่ใน [vars] ได้ — ส่วน ADMIN_PIN / UPLOAD_KEY ให้ตั้งเป็น "Secret"
+#   npx wrangler pages secret put ADMIN_PIN --project-name as-booth
+#   (ตอนพัฒนาในเครื่อง ใช้ไฟล์ .dev.vars แทน)
+[vars]
+MAX_UPLOAD_MB = "8"

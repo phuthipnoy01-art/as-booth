@@ -1,0 +1,4 @@
+# คัดลอกเป็น .dev.vars เพื่อใช้ตอนรัน `npm run dev`
+ADMIN_PIN=1234
+# ถ้าตั้ง UPLOAD_KEY ไว้ ตู้ถ่ายรูปต้องกรอกคีย์เดียวกันในหน้า Admin > ทั่วไป
+# UPLOAD_KEY=change-me

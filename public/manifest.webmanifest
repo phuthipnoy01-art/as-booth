@@ -1,0 +1,13 @@
+{
+  "name": "AS-Booth Photo Booth",
+  "short_name": "AS-Booth",
+  "description": "DIY Web Photo Booth + Live Display",
+  "lang": "th",
+  "start_url": "/",
+  "scope": "/",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#020617",
+  "theme_color": "#0b0b1e",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

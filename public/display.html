@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AS-Booth Live Gallery</title>
+    <meta name="theme-color" content="#160b1f" />
+    <meta name="robots" content="noindex" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="/fonts/prompt-thai-800-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/css/app.css" />
+    <style>
+      .slide-layer { position: absolute; inset: 0; opacity: 0; transition: opacity 0.9s ease; }
+      .slide-layer.is-active { opacity: 1; }
+      .slide-layer .backdrop { position: absolute; inset: -8%; background-size: cover; background-position: center; filter: blur(48px) saturate(1.35) brightness(0.5); transform: scale(1.1); }
+      .slide-layer .tint { position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 30%, rgba(22, 11, 31, 0.75) 100%); }
+      body:not(.show-ui), body:not(.show-ui) * { cursor: none !important; }
+      #controls { opacity: 0; pointer-events: none; transform: translateY(-8px); transition: opacity 0.25s, transform 0.25s; }
+      body.show-ui #controls { opacity: 1; pointer-events: auto; transform: none; }
+    </style>
+  </head>
+  <body class="kiosk bg-aurora-dark h-full overflow-hidden text-white">
+    <div class="flex h-full flex-col">
+      <!-- ───── ส่วนหัว (Top Bar) ───── -->
+      <header class="relative z-20 flex h-[9vh] min-h-[56px] shrink-0 items-center justify-between gap-[2vw] border-b border-white/10 bg-ink-950/45 px-[2vw] backdrop-blur-xl">
+        <div class="flex min-w-0 items-center gap-[1vw]">
+          <div class="grid h-[5.4vh] w-[5.4vh] shrink-0 place-items-center rounded-[1.4vh] bg-brand-br shadow-lg shadow-pink-500/40">
+            <i data-icon="camera" class="h-[3vh] w-[3vh]"></i>
+          </div>
+          <div class="min-w-0">
+            <h1 id="eventName" class="text-gradient-soft truncate pb-[0.3vh] text-[3.3vh] font-extrabold leading-tight">AS-Booth Live Gallery</h1>
+            <p id="subLine" class="truncate text-[1.7vh] text-pink-100/60">AS-Booth</p>
+          </div>
+        </div>
+        <div class="flex shrink-0 items-center gap-[1.6vw]">
+          <div class="flex items-baseline gap-[0.6vw] rounded-[1.6vh] bg-white/5 px-[1.2vw] py-[0.8vh] ring-1 ring-white/10">
+            <span class="text-[1.9vh] text-pink-100/70">ผู้ร่วมสนุกทั้งหมด</span>
+            <b id="totalCount" class="bg-gradient-to-r from-pink-300 to-purple-300 bg-clip-text text-[4.4vh] font-extrabold leading-none tabular-nums text-transparent">0</b>
+            <span class="text-[1.9vh] text-pink-100/70">ภาพ</span>
+          </div>
+          <div id="liveBadge" class="chip px-[1vw] py-[0.6vh] text-[1.8vh] font-bold"></div>
+          <div id="clock" class="text-[3.4vh] font-bold tabular-nums">--:--</div>
+        </div>
+      </header>
+
+      <main class="relative min-h-0 flex-1">
+        <!-- ───── Slideshow View ───── -->
+        <section id="viewSlideshow" class="absolute inset-0 grid grid-cols-[minmax(0,1fr)_25vw]">
+          <div id="stage" class="relative overflow-hidden">
+            <div class="slide-layer"><div class="backdrop"></div><div class="tint"></div><img class="photo absolute left-1/2 top-[3vh] h-[calc(100%-6vh)] w-auto max-w-[94%] -translate-x-1/2 rounded-[1.4vh] object-contain shadow-[0_3vh_9vh_rgba(0,0,0,.65)] ring-[0.5vh] ring-white" alt="" /></div>
+            <div class="slide-layer"><div class="backdrop"></div><div class="tint"></div><img class="photo absolute left-1/2 top-[3vh] h-[calc(100%-6vh)] w-auto max-w-[94%] -translate-x-1/2 rounded-[1.4vh] object-contain shadow-[0_3vh_9vh_rgba(0,0,0,.65)] ring-[0.5vh] ring-white" alt="" /></div>
+
+            <div id="spotProgress" class="absolute inset-x-0 top-0 z-10 h-[0.6vh] bg-pink-300/20" hidden><div class="progress-bar h-full bg-brand" style="animation-duration: 10s"></div></div>
+            <div id="spotBadge" class="absolute left-1/2 top-[5vh] z-10 -translate-x-1/2" hidden>
+              <div class="flex items-center gap-[0.8vw] rounded-full bg-brand px-[2.2vw] py-[1.3vh] text-[3.4vh] font-extrabold text-white shadow-[0_0_6vh_rgba(236,72,153,.7)] ring-[0.4vh] ring-white/60 animate-pop-in">
+                <i data-icon="sparkles" class="h-[3.4vh] w-[3.4vh]"></i> ภาพใหม่ล่าสุด!
+              </div>
+            </div>
+
+            <div id="caption" class="absolute bottom-[4.5vh] left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full bg-ink-950/70 px-[1.8vw] py-[1vh] text-[2.6vh] font-semibold shadow-xl ring-1 ring-pink-300/30 backdrop-blur-md"></div>
+
+            <div id="qrBox" class="absolute bottom-[3vh] right-[1.6vw] z-10 rounded-[2vh] bg-gradient-to-br from-pink-400 via-fuchsia-500 to-purple-600 p-[0.4vh] shadow-[0_2vh_6vh_rgba(0,0,0,.5)]">
+              <div class="rounded-[1.7vh] bg-white p-[1vh] text-center text-ink-900">
+                <img id="qrImg" class="block h-[17vh] w-[17vh]" alt="QR" />
+                <div class="mt-[0.6vh] text-[1.6vh] font-bold text-pink-600">สแกนรับภาพนี้</div>
+              </div>
+            </div>
+          </div>
+
+          <aside class="flex min-h-0 flex-col border-l border-white/10 bg-ink-950/40 px-[1.2vw] py-[2vh] backdrop-blur-xl">
+            <h2 class="mb-[1.5vh] flex items-center gap-[0.6vw] text-[2.4vh] font-bold"><i data-icon="user" class="h-[2.6vh] w-[2.6vh] text-pink-300"></i> ผู้ร่วมสนุกล่าสุด</h2>
+            <div id="recentList" class="flex min-h-0 flex-1 flex-col gap-[1vh] overflow-hidden"></div>
+            <div class="mt-[1.5vh] rounded-[1.6vh] bg-gradient-to-r from-pink-500/25 to-purple-600/25 px-[1vw] py-[1.2vh] text-center text-[1.8vh] text-white/85 ring-1 ring-white/10">
+              📸 มาร่วมถ่ายรูปที่บูธ <b data-brand>AS-Booth</b> ได้เลย!
+            </div>
+          </aside>
+        </section>
+
+        <!-- ───── Grid Wall View ───── -->
+        <section id="viewGrid" class="absolute inset-0 p-[1.4vw]" hidden>
+          <div id="gridWall" class="grid h-full gap-[1vw]"></div>
+        </section>
+
+        <!-- ───── หน้าจอต้อนรับ (ยังไม่มีภาพ) ───── -->
+        <section id="viewWelcome" class="absolute inset-0 grid place-items-center overflow-hidden text-center" hidden>
+          <div class="blob left-[10%] top-[10%] h-[50vh] w-[50vh] bg-pink-500/40"></div>
+          <div class="blob bottom-[5%] right-[10%] h-[55vh] w-[55vh] bg-purple-600/40" style="animation-delay: -7s"></div>
+          <div class="relative">
+            <div class="lens mx-auto h-[24vh] w-[24vh] animate-float">
+              <div class="grid h-full w-full place-items-center rounded-full bg-ink-950"><i data-icon="camera" class="h-[11vh] w-[11vh] text-pink-200"></i></div>
+            </div>
+            <h2 id="welcomeTitle" class="text-gradient-soft mt-[6vh] pb-[1vh] text-[7vh] font-extrabold leading-tight">มาถ่ายรูปกันเถอะ!</h2>
+            <p class="mt-[1.5vh] text-[3.2vh] text-pink-100/75">ยังไม่มีภาพในระบบ — มาเป็นคนแรกที่บูธ <b data-brand>AS-Booth</b> กันเลย 🎉</p>
+          </div>
+        </section>
+
+        <!-- Spotlight (โหมด Grid) -->
+        <div id="gridSpot" class="absolute inset-0 z-30 grid place-items-center bg-ink-950/85 backdrop-blur-md" hidden>
+          <div class="flex h-full items-center gap-[4vw] py-[5vh]">
+            <img id="gridSpotImg" class="h-full w-auto rounded-[2vh] animate-pop-in animate-glow" alt="" />
+            <div class="max-w-[30vw]">
+              <div class="inline-flex items-center gap-[0.8vw] rounded-full bg-brand px-[2vw] py-[1.2vh] text-[3.6vh] font-extrabold text-white shadow-[0_0_6vh_rgba(236,72,153,.7)] animate-pop-in">
+                <i data-icon="sparkles" class="h-[3.6vh] w-[3.6vh]"></i> ภาพใหม่ล่าสุด!
+              </div>
+              <p id="gridSpotCaption" class="mt-[3vh] text-[4vh] font-bold"></p>
+              <div class="mt-[4vh] inline-block rounded-[2vh] bg-gradient-to-br from-pink-400 via-fuchsia-500 to-purple-600 p-[0.4vh]">
+                <div class="rounded-[1.7vh] bg-white p-[1vh] text-center text-ink-900">
+                  <img id="gridSpotQr" class="block h-[20vh] w-[20vh]" alt="QR" />
+                  <div class="mt-[0.6vh] text-[1.8vh] font-bold text-pink-600">สแกนรับภาพนี้</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- แถบควบคุม (แสดงเมื่อขยับเมาส์/แตะจอ) -->
+        <div id="controls" class="absolute left-[1.4vw] top-[1.6vh] z-40 flex items-center gap-2 rounded-2xl bg-ink-950/70 p-2 ring-1 ring-white/15 backdrop-blur-xl">
+          <a href="/" class="btn btn-glass btn-sm"><i data-icon="grid" class="h-4 w-4"></i> เมนูหลัก</a>
+          <span class="mx-1 h-6 w-px bg-white/15"></span>
+          <button class="btn btn-glass btn-sm" data-mode="slideshow"><i data-icon="image" class="h-4 w-4"></i> Slideshow</button>
+          <button class="btn btn-glass btn-sm" data-mode="grid"><i data-icon="grid" class="h-4 w-4"></i> Grid Wall</button>
+          <button class="btn btn-glass btn-sm" data-fullscreen><i data-icon="maximize" class="h-4 w-4"></i> เต็มจอ</button>
+        </div>
+      </main>
+    </div>
+
+    <!-- ปุ่มลับมุมขวาล่าง: สลับ Slideshow ↔ Grid Wall (หรือกดปุ่ม G / S) -->
+    <button id="modeToggle" class="fixed bottom-0 right-0 z-50 h-24 w-24 opacity-0" aria-label="สลับโหมดแสดงผล"></button>
+    <div id="modeHint" class="fixed bottom-6 right-6 z-50 rounded-full bg-ink-950/80 px-5 py-2 text-lg ring-1 ring-pink-300/30" hidden></div>
+
+    <script type="module" src="/js/display.js"></script>
+  </body>
+</html>

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>รับภาพของคุณ — AS-Booth</title>
+    <meta name="theme-color" content="#fdf4ff" />
+    <meta name="robots" content="noindex" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/css/app.css" />
+  </head>
+  <body class="bg-aurora min-h-full overflow-x-hidden">
+    <div class="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
+      <div class="blob -left-24 -top-24 h-72 w-72 bg-pink-300/70"></div>
+      <div class="blob -right-24 top-40 h-72 w-72 bg-purple-300/70" style="animation-delay: -6s"></div>
+    </div>
+
+    <div class="relative">
+      <header class="px-5 pb-2 pt-7 text-center">
+        <span class="chip bg-white/80 text-pink-600 shadow-sm ring-1 ring-pink-100 backdrop-blur">
+          <span class="grid h-5 w-5 place-items-center rounded-full bg-brand-br text-white"><i data-icon="camera" class="h-3 w-3"></i></span>
+          <span id="brandName">AS-Booth</span>
+        </span>
+        <h1 id="eventName" class="mt-3 text-balance text-2xl font-extrabold leading-tight">ภาพของคุณพร้อมแล้ว!</h1>
+      </header>
+
+      <main class="mx-auto w-full max-w-md px-5 pb-12">
+        <!-- กำลังโหลด / รออัปโหลด -->
+        <div id="stateLoading" class="mt-12 flex flex-col items-center gap-5 text-center">
+          <span class="lens h-20 w-20"><span class="h-full w-full rounded-full bg-white"></span></span>
+          <p id="loadingText" class="text-lg font-medium text-ink-700">กำลังโหลดภาพ…</p>
+          <p id="loadingSub" class="text-sm text-ink-400"></p>
+        </div>
+
+        <!-- ไม่พบภาพ -->
+        <div id="stateNotFound" class="card mt-10 p-8 text-center" hidden>
+          <div class="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-pink-50 text-pink-500 ring-1 ring-pink-100"><i data-icon="image" class="h-8 w-8"></i></div>
+          <h2 class="mt-4 text-xl font-bold">ไม่พบภาพนี้</h2>
+          <p id="notFoundText" class="mt-2 text-ink-500">ภาพอาจถูกลบ หรือหมดอายุแล้ว (ระบบเก็บภาพไว้ 7 วัน)</p>
+          <button id="btnRetry" class="btn btn-secondary btn-md mt-6"><i data-icon="refresh" class="h-5 w-5"></i> ลองอีกครั้ง</button>
+        </div>
+
+        <!-- พร้อมดาวน์โหลด -->
+        <div id="stateReady" hidden>
+          <figure class="gradient-ring mx-auto mt-4 w-fit max-w-full rounded-[1.9rem] shadow-2xl shadow-pink-500/25 animate-pop-in">
+            <div class="overflow-hidden rounded-[1.75rem] bg-white">
+              <img id="photo" class="block max-h-[72vh] w-auto max-w-full select-auto" alt="ภาพถ่ายของคุณ" />
+            </div>
+          </figure>
+          <p id="caption" class="mt-3 text-center font-medium text-ink-500"></p>
+
+          <button id="btnSave" class="btn btn-primary btn-shimmer mt-5 h-16 w-full text-xl"><i data-icon="download" class="h-7 w-7"></i> บันทึกรูปภาพ</button>
+          <button id="btnShare" class="btn btn-secondary mt-3 h-14 w-full text-lg" hidden><i data-icon="share" class="h-6 w-6 text-pink-500"></i> แชร์ภาพ</button>
+
+          <div id="inAppNote" class="mt-5 rounded-2xl bg-amber-50/90 p-4 text-amber-900 ring-1 ring-amber-200" hidden>
+            <b class="flex items-center gap-2"><i data-icon="alert" class="h-5 w-5"></i> เปิดจากแอป LINE / Facebook อยู่ใช่ไหม?</b>
+            <p class="mt-1 text-sm">แอปเหล่านี้อาจบันทึกรูปไม่ได้ ให้แตะ <b>⋯</b> หรือ <b>⋮</b> มุมขวา แล้วเลือก <b>"เปิดในเบราว์เซอร์"</b> (Safari / Chrome) — หรือ <b>กดค้างที่รูป</b> แล้วเลือกบันทึก</p>
+          </div>
+
+          <div id="iosTips" class="card mt-5 p-5" hidden>
+            <b class="flex items-center gap-2 text-ink-800"><i data-icon="info" class="h-5 w-5 text-pink-500"></i> วิธีบันทึกบน iPhone / iPad</b>
+            <ol class="mt-3 space-y-2 text-sm text-ink-600">
+              <li class="flex gap-3"><b class="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-brand-br text-xs text-white">1</b> แตะปุ่ม <b>"บันทึกรูปภาพ"</b> ด้านบน</li>
+              <li class="flex gap-3"><b class="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-brand-br text-xs text-white">2</b> เลือก <b>"บันทึกภาพ" (Save Image)</b> จากเมนูที่ขึ้นมา</li>
+              <li class="flex gap-3"><b class="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-brand-br text-xs text-white">3</b> ภาพจะอยู่ในแอป <b>รูปภาพ (Photos)</b></li>
+            </ol>
+            <p class="mt-3 text-sm text-ink-500">หรือ <b>กดค้างที่รูป</b> แล้วเลือก <b>"บันทึกไปยังรูปภาพ"</b></p>
+          </div>
+
+          <div id="androidTips" class="card mt-5 p-5" hidden>
+            <b class="flex items-center gap-2 text-ink-800"><i data-icon="info" class="h-5 w-5 text-pink-500"></i> วิธีบันทึกบน Android</b>
+            <p class="mt-2 text-sm text-ink-600">แตะ <b>"บันทึกรูปภาพ"</b> ไฟล์จะอยู่ในโฟลเดอร์ <b>Download</b> / แอปแกลเลอรี — หรือกดค้างที่รูปแล้วเลือก <b>"ดาวน์โหลดรูปภาพ"</b></p>
+          </div>
+
+          <p class="mt-8 text-center text-xs text-ink-400">ภาพจะถูกลบออกจากระบบอัตโนมัติภายใน 7 วัน</p>
+        </div>
+      </main>
+    </div>
+
+    <script type="module" src="/js/view.js"></script>
+  </body>
+</html>

@@ -1,0 +1,16 @@
+# Dependencies / build caches
+node_modules/
+.wrangler/
+
+# Secrets (ตั้งค่าจริงด้วย `wrangler pages secret put`)
+.dev.vars
+.env
+.env.*
+
+# Editor / OS
+.claude/settings.local.json
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log

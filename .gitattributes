@@ -1,0 +1,5 @@
+# เก็บไฟล์ข้อความเป็น LF เสมอ (ตรงกับระบบ build ของ Cloudflare)
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.woff2 binary
