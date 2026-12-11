@@ -2,6 +2,7 @@
 //  หน้าตั้งค่าและควบคุมสำหรับผู้จัดงาน (Hidden Admin Panel)
 //  เข้าถึง: แตะมุมซ้ายบน 5 ครั้งติดกัน หรือ Ctrl + Shift + A  → ใส่ PIN (เริ่มต้น 1234)
 // ─────────────────────────────────────────────────────────────
+import QRCode from './vendor/qrcode.mjs';
 import { CANVAS_H, CANVAS_W, FILTERS, SLOT_PRESETS, STRIP_W } from './layouts.js';
 import { DEFAULT_SETTINGS, getPath, getSettings, replaceSettings, resetSettings, setSetting } from './settings.js';
 import { deleteCloudTemplate, deleteCustomTemplate, saveCloudTemplate, saveCustomTemplate } from './templates.js';
@@ -9,7 +10,7 @@ import { composeSheet, makePlaceholder, renderTemplatePreview, roundRectPath } f
 import * as camera from './camera.js';
 import { imageBoxMm, printImage, printTestBorder } from './print.js';
 import { icon } from './icons.js';
-import { $, $$, confirmDialog, downloadBlob, esc, fileStamp, fmtBytes, fmtTime, loadImage, randomString, toast } from './util.js';
+import { $, $$, confirmDialog, downloadBlob, esc, fileStamp, fmtBytes, fmtTime, loadImage, publicUrl, randomString, toast } from './util.js';
 
 const S = () => getSettings();
 let ctx = null;
@@ -1083,13 +1084,16 @@ function tabGallery(m) {
     <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
       <div>
         <h2 class="text-3xl font-bold">จัดการภาพบนโฮส</h2>
-        <p class="mt-1 text-sm text-ink-500">ดูขนาดไฟล์ ซ่อน/แสดงบนจอประชาสัมพันธ์ และลบภาพที่บันทึกอยู่บน Cloudflare R2 ถาวร</p>
+        <p class="mt-1 text-sm text-ink-500">ดูขนาดไฟล์ ซ่อน/แสดงบนจอประชาสัมพันธ์ ตั้งค่าแกลเลอรีสาธารณะ และลบภาพบน Cloudflare R2 ถาวร</p>
       </div>
-      <div class="flex gap-2">
+      <div class="flex flex-wrap gap-2">
+        <a href="/gallery" target="_blank" rel="noopener" class="btn btn-soft btn-sm">${icon('image', 'w-4 h-4')} เปิด /gallery</a>
+        <button class="btn btn-secondary btn-sm" data-gallery-qr>${icon('qr', 'w-4 h-4 text-pink-500')} QR แกลเลอรีงาน</button>
         <a href="/display" target="_blank" rel="noopener" class="btn btn-primary btn-sm">${icon('monitor', 'w-4 h-4')} เปิด /display</a>
         <a href="/display?mode=grid" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">${icon('grid', 'w-4 h-4')} Grid Wall</a>
       </div>
     </div>
+    <div data-pub-cfg class="mb-4 rounded-2xl bg-white/90 p-4 shadow-sm ring-1 ring-ink-100"></div>
     <div class="mb-4 flex flex-wrap items-end gap-3 rounded-2xl bg-gradient-to-r from-pink-50 to-purple-50 p-4 ring-1 ring-pink-100">
       <div>
         <label class="label">Admin PIN ของเซิร์ฟเวอร์ (ADMIN_PIN)</label>
@@ -1111,9 +1115,186 @@ function tabGallery(m) {
     if (e.key === 'Enter') loadGallery(m);
   });
   m.querySelector('[data-load]').addEventListener('click', () => loadGallery(m));
+  m.querySelector('[data-gallery-qr]').addEventListener('click', () => showGalleryQrModal());
+  renderPublicGallerySettings(m.querySelector('[data-pub-cfg]'));
   renderQueue(m.querySelector('[data-queue]'));
   if (galleryCache) renderGallery(m, galleryCache);
   else loadGallery(m);
+}
+
+async function renderPublicGallerySettings(box) {
+  if (!box) return;
+  box.innerHTML = `<p class="text-sm text-ink-400">กำลังโหลดตั้งค่าแกลเลอรีสาธารณะ…</p>`;
+  let cfg = { publicGalleryEnabled: true, publicGalleryLocked: false, eventName: S().eventName, brandName: S().brandName };
+  try {
+    const res = await fetch('/api/config', { cache: 'no-store' });
+    const d = await res.json();
+    if (d?.config) cfg = d.config;
+  } catch {
+    /* ignore */
+  }
+  const galleryUrl = publicUrl('/gallery', S().delivery.publicBaseUrl);
+  box.innerHTML = `
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <div class="flex flex-wrap items-center gap-2 font-bold text-ink-900">
+          ${icon('image', 'w-4 h-4 text-pink-500')} แกลเลอรีสาธารณะรวมภาพทั้งงาน (<code>/gallery</code>)
+          <span class="chip px-2.5 py-0.5 text-xs ${cfg.publicGalleryEnabled ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200' : 'bg-ink-100 text-ink-500'}">${cfg.publicGalleryEnabled ? 'เปิดอยู่' : 'ปิดอยู่'}</span>
+          ${cfg.publicGalleryLocked ? `<span class="chip bg-purple-50 px-2.5 py-0.5 text-xs text-purple-700 ring-1 ring-purple-200">${icon('lock', 'w-3 h-3')} ตั้งรหัสเข้าชมแล้ว</span>` : ''}
+        </div>
+        <p class="mt-0.5 text-xs text-ink-500">ลิงก์กลางสำหรับผู้ร่วมงานค้นหาและดาวน์โหลดภาพย้อนหลัง: <a href="${esc(galleryUrl)}" target="_blank" rel="noopener" class="font-medium text-pink-600 underline">${esc(galleryUrl)}</a></p>
+      </div>
+      <label class="flex items-center gap-2 text-sm font-medium">
+        <input type="checkbox" class="switch" data-pub-on ${cfg.publicGalleryEnabled ? 'checked' : ''} /> เปิดแกลเลอรีสาธารณะ
+      </label>
+    </div>
+    <div class="mt-3 flex flex-wrap items-end gap-2.5 border-t border-ink-100 pt-3">
+      <div>
+        <label class="label !text-xs">รหัสเข้าชมอัลบั้ม (ไม่บังคับ · เว้นว่างเพื่อเปิดสาธารณะ)</label>
+        <input type="password" class="input input-sm h-9 w-60" maxlength="32" autocomplete="off" data-pub-pass placeholder="${cfg.publicGalleryLocked ? 'ตั้งรหัสใหม่ (เว้นว่าง = ใช้รหัสเดิม)' : 'เช่น 2026 หรือเว้นว่าง'}" />
+      </div>
+      <button class="btn btn-dark btn-sm h-9" data-pub-save>${icon('save', 'w-4 h-4')} บันทึก</button>
+      ${cfg.publicGalleryLocked ? `<button class="btn btn-secondary btn-sm h-9 text-rose-600" data-pub-clear>ล้างรหัสผ่าน</button>` : ''}
+    </div>`;
+
+  const saveCfg = async (payload) => {
+    try {
+      await adminApi('/api/config', { method: 'PUT', body: payload });
+      toast('บันทึกตั้งค่าแกลเลอรีแล้ว ✓', 'success');
+      renderPublicGallerySettings(box);
+    } catch (err) {
+      toast(`บันทึกไม่สำเร็จ: ${err.message}`, 'error', 4000);
+    }
+  };
+  box.querySelector('[data-pub-on]').addEventListener('change', (e) => {
+    saveCfg({ publicGalleryEnabled: e.target.checked });
+  });
+  box.querySelector('[data-pub-save]').addEventListener('click', () => {
+    const enabled = box.querySelector('[data-pub-on]').checked;
+    const passVal = box.querySelector('[data-pub-pass]').value.trim();
+    const body = { publicGalleryEnabled: enabled };
+    if (passVal) body.publicGalleryPasscode = passVal;
+    saveCfg(body);
+  });
+  box.querySelector('[data-pub-clear]')?.addEventListener('click', () => {
+    saveCfg({ clearGalleryPass: true });
+  });
+}
+
+async function showGalleryQrModal() {
+  const s = S();
+  const url = publicUrl('/gallery', s.delivery.publicBaseUrl);
+  let title = s.eventName || 'AS-Booth';
+  let brand = s.brandName || 'AS-Booth';
+  try {
+    const res = await fetch('/api/config', { cache: 'no-store' });
+    const d = await res.json();
+    if (d?.config?.eventName) title = d.config.eventName;
+    if (d?.config?.brandName) brand = d.config.brandName;
+  } catch {
+    /* ignore */
+  }
+
+  const wrap = document.createElement('div');
+  wrap.className = 'fixed inset-0 z-[300] grid place-items-center bg-ink-950/65 p-5 backdrop-blur-sm animate-fade-in';
+  wrap.innerHTML = `
+    <div class="card w-full max-w-md bg-white/95 p-6 text-center animate-pop-in">
+      <div class="flex items-center justify-between">
+        <span class="chip bg-pink-50 text-xs text-pink-600 ring-1 ring-pink-100">${icon('qr', 'w-3.5 h-3.5')} QR กลางสำหรับตั้งหน้าบูธ</span>
+        <button class="grid h-8 w-8 place-items-center rounded-lg text-ink-400 hover:bg-ink-100 hover:text-ink-700" data-x>${icon('x', 'w-5 h-5')}</button>
+      </div>
+      <h3 class="mt-3 text-xl font-extrabold text-ink-900">${esc(title)}</h3>
+      <p class="mt-1 text-sm text-ink-500">สแกนเพื่อดูและดาวน์โหลดภาพทั้งหมดในงาน</p>
+      <div class="gradient-ring mx-auto mt-4 w-fit rounded-3xl">
+        <div class="rounded-[1.35rem] bg-white p-3">
+          <canvas data-qr class="block h-56 w-56"></canvas>
+        </div>
+      </div>
+      <p class="mt-3 break-all rounded-xl bg-ink-50 px-3 py-2 font-mono text-xs text-ink-600">${esc(url)}</p>
+      <div class="mt-4 grid grid-cols-2 gap-2.5">
+        <button class="btn btn-secondary btn-sm h-11" data-copy>${icon('save', 'w-4 h-4')} คัดลอกลิงก์</button>
+        <button class="btn btn-primary btn-sm h-11" data-dl-qr>${icon('download', 'w-4 h-4')} โหลดป้าย QR (.png)</button>
+      </div>
+    </div>`;
+  document.body.appendChild(wrap);
+
+  const qrCanvas = wrap.querySelector('[data-qr]');
+  await QRCode.toCanvas(qrCanvas, url, { width: 640, margin: 2, errorCorrectionLevel: 'M', color: { dark: '#281a33', light: '#ffffff' } });
+  qrCanvas.style.width = '';
+  qrCanvas.style.height = '';
+
+  const close = () => wrap.remove();
+  wrap.addEventListener('click', (e) => {
+    if (e.target === wrap || e.target.closest('[data-x]')) close();
+  });
+  wrap.querySelector('[data-copy]').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(url);
+      toast('คัดลอกลิงก์แกลเลอรีแล้ว ✓', 'success');
+    } catch {
+      toast('คัดลอกไม่สำเร็จ', 'warn');
+    }
+  });
+  wrap.querySelector('[data-dl-qr]').addEventListener('click', () => {
+    // สร้างป้าย QR ความละเอียดสูง 1200x1600 พร้อมชื่องาน สำหรับปริ้นต์ตั้งหน้าบูธ
+    const poster = document.createElement('canvas');
+    poster.width = 1200;
+    poster.height = 1600;
+    const c = poster.getContext('2d');
+    const bg = c.createLinearGradient(0, 0, 1200, 1600);
+    bg.addColorStop(0, '#fdf4ff');
+    bg.addColorStop(0.5, '#fce7f3');
+    bg.addColorStop(1, '#f3e8ff');
+    c.fillStyle = bg;
+    c.fillRect(0, 0, 1200, 1600);
+
+    // การ์ดสีขาวตรงกลาง
+    c.fillStyle = '#ffffff';
+    roundRectPath(c, 90, 90, 1020, 1420, 56);
+    c.fill();
+    c.strokeStyle = '#f0abfc';
+    c.lineWidth = 6;
+    c.stroke();
+
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillStyle = '#db2777';
+    c.font = '700 34px Prompt, Tahoma, sans-serif';
+    c.fillText(brand.toUpperCase(), 600, 190);
+
+    c.fillStyle = '#281a33';
+    c.font = '800 58px Prompt, Tahoma, sans-serif';
+    c.fillText(title.slice(0, 32), 600, 275, 920);
+
+    c.fillStyle = '#6f5482';
+    c.font = '500 34px Prompt, Tahoma, sans-serif';
+    c.fillText('สแกน QR เพื่อดูและดาวน์โหลดภาพทั้งหมดในงาน', 600, 355, 920);
+
+    // กรอบไล่สีรอบ QR
+    const ring = c.createLinearGradient(230, 430, 970, 1170);
+    ring.addColorStop(0, '#ec4899');
+    ring.addColorStop(0.5, '#d946ef');
+    ring.addColorStop(1, '#9333ea');
+    c.fillStyle = ring;
+    roundRectPath(c, 220, 425, 760, 760, 48);
+    c.fill();
+    c.fillStyle = '#ffffff';
+    roundRectPath(c, 234, 439, 732, 732, 38);
+    c.fill();
+    c.drawImage(qrCanvas, 266, 471, 668, 668);
+
+    c.fillStyle = '#563f66';
+    c.font = '600 30px Prompt, Tahoma, sans-serif';
+    c.fillText(url, 600, 1275, 940);
+
+    c.fillStyle = '#8f72a1';
+    c.font = '400 26px Prompt, Tahoma, sans-serif';
+    c.fillText('ภาพจะเก็บบนระบบอัตโนมัติ 7 วัน', 600, 1360);
+
+    poster.toBlob((blob) => {
+      if (blob) downloadBlob(blob, `AS-Booth-Gallery-QR.png`);
+    }, 'image/png');
+  });
 }
 
 async function loadGallery(m) {

@@ -4,13 +4,14 @@
 //  (ไม่แคช /api/* — ข้อมูลภาพจริงยังมาจากเซิร์ฟเวอร์เสมอ)
 //  * แก้ไขไฟล์ในโปรเจกต์แล้ว ให้เปลี่ยน VERSION เพื่อบังคับอัปเดตแคช
 // ─────────────────────────────────────────────────────────────
-const VERSION = 'asbooth-v1.6.1';
+const VERSION = 'asbooth-v1.7.1';
 
 const SHELL = [
   '/',
   '/booth',
   '/admin',
   '/display',
+  '/gallery',
   '/view',
   '/css/app.css',
   '/favicon.svg',
@@ -24,6 +25,7 @@ const SHELL = [
   '/js/compositor.js',
   '/js/db.js',
   '/js/display.js',
+  '/js/gallery.js',
   '/js/icons.js',
   '/js/keyboard.js',
   '/js/layouts.js',
