@@ -34,10 +34,54 @@ export function fileStamp(d = new Date()) {
   return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
 }
 
+export function fmtBytes(bytes) {
+  const n = Number(bytes) || 0;
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`;
+  return `${(n / (1024 * 1024)).toFixed(n >= 10 * 1024 * 1024 ? 1 : 2)} MB`;
+}
+
 export function canvasToBlob(canvas, type = 'image/jpeg', quality = 0.9) {
   return new Promise((resolve, reject) =>
     canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('toBlob failed'))), type, quality),
   );
+}
+
+/**
+ * บีบอัดภาพจาก Canvas แบบอัจฉริยะ: คงความละเอียดเต็ม (ไม่ย่อภาพ) แต่ลดขนาดไฟล์โดยรักษาความคมชัด
+ * - เข้ารหัสครั้งแรกที่ startQuality หากเล็กกว่า targetBytes แล้วจบในรอบเดียว
+ * - หากใหญ่กว่า targetBytes จะหาค่า quality สูงสุดในช่วง [minQuality, startQuality] ที่ได้ขนาดตามเป้า
+ *   (ไม่ลดต่ำกว่า minQuality เพื่อไม่ให้ภาพแตกหรือเบลอ)
+ * - หากขอ image/webp แล้วเบราว์เซอร์ไม่รองรับ จะสลับเป็น image/jpeg ให้อัตโนมัติ
+ */
+export async function compressCanvas(
+  canvas,
+  { type = 'image/jpeg', startQuality = 0.84, minQuality = 0.75, targetBytes = 0, steps = 3 } = {},
+) {
+  let mime = type === 'image/webp' ? 'image/webp' : 'image/jpeg';
+  let first = await canvasToBlob(canvas, mime, startQuality);
+  if (mime === 'image/webp' && first.type !== 'image/webp') {
+    mime = 'image/jpeg';
+    first = await canvasToBlob(canvas, mime, startQuality);
+  }
+  if (!targetBytes || first.size <= targetBytes || startQuality <= minQuality) return first;
+
+  let lo = minQuality;
+  let hi = startQuality;
+  let best = null;
+  for (let i = 0; i < steps; i++) {
+    const mid = (lo + hi) / 2;
+    const candidate = await canvasToBlob(canvas, mime, mid);
+    if (candidate.size <= targetBytes) {
+      best = candidate;
+      lo = mid;
+    } else {
+      hi = mid;
+    }
+  }
+  if (best) return best;
+  const floor = await canvasToBlob(canvas, mime, minQuality);
+  return floor.size < first.size ? floor : first;
 }
 
 export function downloadBlob(blob, filename) {

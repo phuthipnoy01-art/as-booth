@@ -5,7 +5,14 @@ import { CONFIG_KEY, checkAdmin, cleanNickname, fail, json, purgeGalleryCache, r
 export async function onRequestGet({ env }) {
   const noBucket = requireBucket(env);
   if (noBucket) return noBucket;
-  return json({ ok: true, config: await readPublicConfig(env.BUCKET) });
+  return json({
+    ok: true,
+    config: await readPublicConfig(env.BUCKET),
+    security: {
+      adminPinConfigured: Boolean(String(env.ADMIN_PIN || '').trim()),
+      uploadKeyConfigured: Boolean(String(env.UPLOAD_KEY || '').trim()),
+    },
+  });
 }
 
 export async function onRequestPut({ request, env }) {

@@ -15,6 +15,8 @@ const MAX_TRIES = 40; // รออัปโหลดสูงสุด ~2 นา
 let tries = 0;
 let file = null;
 let brand = 'AS-Booth';
+let fileExt = 'jpg';
+let fileMime = 'image/jpeg';
 
 function show(which) {
   ['stateLoading', 'stateNotFound', 'stateReady'].forEach((s) => {
@@ -65,6 +67,8 @@ async function check() {
 
 function ready(meta) {
   const url = `/api/image/${id}`;
+  fileMime = meta.contentType === 'image/webp' ? 'image/webp' : 'image/jpeg';
+  fileExt = fileMime === 'image/webp' ? 'webp' : 'jpg';
   const img = $('#photo');
   img.onload = () => show('stateReady');
   img.onerror = () => setTimeout(check, 3000);
@@ -79,7 +83,11 @@ function ready(meta) {
   fetch(url)
     .then((r) => r.blob())
     .then((blob) => {
-      file = new File([blob], `${brand}-${id.slice(-8)}.jpg`, { type: 'image/jpeg' });
+      const mime = blob.type === 'image/webp' ? 'image/webp' : fileMime;
+      const ext = mime === 'image/webp' ? 'webp' : 'jpg';
+      fileMime = mime;
+      fileExt = ext;
+      file = new File([blob], `${brand}-${id.slice(-8)}.${ext}`, { type: mime });
       if (navigator.canShare?.({ files: [file] })) $('#btnShare').hidden = isIOS; // iOS ใช้ปุ่มบันทึกเป็นแชร์อยู่แล้ว
     })
     .catch(() => {});
@@ -88,7 +96,7 @@ function ready(meta) {
 function download() {
   const a = document.createElement('a');
   a.href = `/api/image/${id}?dl=1`;
-  a.download = `${brand}-${id.slice(-8)}.jpg`;
+  a.download = `${brand}-${id.slice(-8)}.${fileExt}`;
   document.body.appendChild(a);
   a.click();
   a.remove();

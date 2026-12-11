@@ -10,17 +10,22 @@ const EDGE_CACHE_SECONDS = 8;
 async function buildSnapshot(env) {
   const [photos, config] = await Promise.all([listAllPhotos(env.BUCKET), readPublicConfig(env.BUCKET)]);
   const total = photos.length;
-  const items = photos.map((p, i) => ({
-    id: p.id,
-    seq: total - i, // ลำดับที่ (ภาพแรกของงาน = 1)
-    nickname: p.nickname,
-    createdAt: p.createdAt || new Date(p.uploaded).toISOString(),
-    show: p.show,
-    layout: p.layout,
-    url: `/api/image/${p.id}`,
-    thumb: `/api/image/${p.id}?size=thumb`,
-  }));
-  return { total, items, config };
+  let totalBytes = 0;
+  const items = photos.map((p, i) => {
+    totalBytes += Number(p.size) || 0;
+    return {
+      id: p.id,
+      seq: total - i, // ลำดับที่ (ภาพแรกของงาน = 1)
+      nickname: p.nickname,
+      createdAt: p.createdAt || new Date(p.uploaded).toISOString(),
+      show: p.show,
+      layout: p.layout,
+      size: Number(p.size) || 0,
+      url: `/api/image/${p.id}`,
+      thumb: `/api/image/${p.id}?size=thumb`,
+    };
+  });
+  return { total, totalBytes, items, config };
 }
 
 export async function onRequestGet(ctx) {
@@ -68,6 +73,7 @@ export async function onRequestGet(ctx) {
   return json({
     ok: true,
     total: snapshot.total,
+    totalBytes: snapshot.totalBytes || 0,
     visible: visibleItems.length,
     hidden: snapshot.total - visibleItems.length,
     items,

@@ -1,10 +1,11 @@
-// POST   /api/upload   รับไฟล์ภาพ (.jpg) + Metadata จากตู้ถ่ายรูป แล้วบันทึกลง R2
+// POST   /api/upload   รับไฟล์ภาพ (.jpg / .webp) + Metadata จากตู้ถ่ายรูป แล้วบันทึกลง R2
 // DELETE /api/upload   ยกเลิกภาพของตัวเอง (กด "ถ่ายใหม่") ด้วย discard token ภายใน 60 นาที
 import {
   checkAdmin,
+  checkRateLimit,
   cleanNickname,
+  detectImageType,
   fail,
-  isJpeg,
   isValidId,
   json,
   photoKey,
@@ -18,8 +19,10 @@ import {
 const DISCARD_WINDOW_MS = 60 * 60 * 1000;
 
 async function checkUploadKey(request, env) {
-  if (!env.UPLOAD_KEY) return null; // ไม่ได้ตั้งคีย์ = อนุญาตทุกตู้
-  if (await safeEqual(request.headers.get('X-Upload-Key') || '', env.UPLOAD_KEY)) return null;
+  const expected = String(env.UPLOAD_KEY || '').trim();
+  if (!expected) return null; // ไม่ได้ตั้งคีย์ = อนุญาตทุกตู้
+  const given = String(request.headers.get('X-Upload-Key') || '').trim();
+  if (given && (await safeEqual(given, expected))) return null;
   // ผู้ดูแล (มี Admin PIN) อัปโหลดได้เสมอ
   if (request.headers.get('X-Admin-Pin') && !(await checkAdmin(request, env))) return null;
   return fail(401, 'Upload key ไม่ถูกต้อง (ตั้งค่าที่หน้า Admin > ทั่วไป > Upload Key)');
@@ -31,6 +34,11 @@ export async function onRequestPost({ request, env }) {
 
   const denied = await checkUploadKey(request, env);
   if (denied) return denied;
+
+  const rl = await checkRateLimit(request, { bucket: 'upload', limit: 40, windowSec: 300, increment: true });
+  if (rl.limited) {
+    return fail(429, `อัปโหลดถี่เกินไป กรุณารอ ${rl.retryAfter} วินาที`, { retryAfter: rl.retryAfter });
+  }
 
   const maxBytes = (Number(env.MAX_UPLOAD_MB) || 8) * 1024 * 1024;
   const contentLength = Number(request.headers.get('Content-Length') || 0);
@@ -53,7 +61,8 @@ export async function onRequestPost({ request, env }) {
   if (!photo || typeof photo === 'string') return fail(400, 'ไม่พบไฟล์ภาพ (photo)');
   if (photo.size > maxBytes) return fail(413, `ไฟล์ภาพใหญ่เกิน ${maxBytes / 1024 / 1024} MB`);
   const photoBytes = await photo.arrayBuffer();
-  if (!isJpeg(photoBytes)) return fail(415, 'รองรับเฉพาะไฟล์ JPEG');
+  const photoType = detectImageType(photoBytes);
+  if (!photoType) return fail(415, 'รองรับเฉพาะไฟล์ภาพ JPEG หรือ WebP');
 
   const key = photoKey(id);
   if (await env.BUCKET.head(key)) {
@@ -77,7 +86,7 @@ export async function onRequestPost({ request, env }) {
   if (token.length >= 16) customMetadata.dt = await sha256Hex(token);
 
   await env.BUCKET.put(key, photoBytes, {
-    httpMetadata: { contentType: 'image/jpeg' },
+    httpMetadata: { contentType: photoType },
     customMetadata,
   });
 
@@ -85,8 +94,9 @@ export async function onRequestPost({ request, env }) {
   const thumb = form.get('thumb');
   if (thumb && typeof thumb !== 'string' && thumb.size > 0 && thumb.size < 2 * 1024 * 1024) {
     const thumbBytes = await thumb.arrayBuffer();
-    if (isJpeg(thumbBytes)) {
-      await env.BUCKET.put(thumbKey(id), thumbBytes, { httpMetadata: { contentType: 'image/jpeg' } });
+    const thumbType = detectImageType(thumbBytes);
+    if (thumbType) {
+      await env.BUCKET.put(thumbKey(id), thumbBytes, { httpMetadata: { contentType: thumbType } });
     }
   }
 

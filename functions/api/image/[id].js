@@ -11,7 +11,7 @@ async function serve({ request, env, params }, headOnly = false) {
   const noBucket = requireBucket(env);
   if (noBucket) return noBucket;
 
-  const id = String(params.id || '').replace(/\.jpg$/i, '');
+  const id = String(params.id || '').replace(/\.(?:jpg|jpeg|webp)$/i, '');
   if (!isValidId(id)) return fail(400, 'ID ไม่ถูกต้อง');
 
   const url = new URL(request.url);
@@ -20,7 +20,8 @@ async function serve({ request, env, params }, headOnly = false) {
     const head = await env.BUCKET.head(photoKey(id));
     if (!head) return fail(404, 'ไม่พบภาพ (อาจถูกลบหรือหมดอายุแล้ว)');
     const meta = decodeMeta(head.customMetadata);
-    return json({ ok: true, id, ...meta, size: head.size, url: `/api/image/${id}` });
+    const contentType = head.httpMetadata?.contentType || 'image/jpeg';
+    return json({ ok: true, id, ...meta, size: head.size, contentType, url: `/api/image/${id}` });
   }
 
   const wantThumb = url.searchParams.get('size') === 'thumb';
@@ -31,14 +32,17 @@ async function serve({ request, env, params }, headOnly = false) {
   if (!obj) obj = await getOrHead(photoKey(id));
   if (!obj) return fail(404, 'ไม่พบภาพ (อาจถูกลบหรือหมดอายุแล้ว)');
 
+  const contentType = obj.httpMetadata?.contentType || 'image/jpeg';
+  const ext = contentType === 'image/webp' ? 'webp' : 'jpg';
   const headers = new Headers();
-  headers.set('Content-Type', 'image/jpeg');
+  headers.set('Content-Type', contentType);
   headers.set('Cache-Control', CACHE_CONTROL);
   headers.set('ETag', obj.httpEtag);
   headers.set('X-Content-Type-Options', 'nosniff');
-  headers.set('Access-Control-Allow-Origin', '*');
+  headers.set('X-Robots-Tag', 'noindex, nofollow');
+  headers.set('Content-Security-Policy', "default-src 'none'; sandbox");
   if (url.searchParams.get('dl') === '1') {
-    headers.set('Content-Disposition', `attachment; filename="AS-Booth-${id}.jpg"`);
+    headers.set('Content-Disposition', `attachment; filename="AS-Booth-${id}.${ext}"`);
   }
 
   // onlyIf ไม่ผ่าน (If-None-Match ตรงกัน) → R2 คืน object ที่ไม่มี body

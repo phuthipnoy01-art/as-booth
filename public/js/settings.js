@@ -55,7 +55,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
     upload: true,
     autoSave: false, // ดาวน์โหลด .jpg ลงเครื่องอัตโนมัติ
     stripSingle: true, // Photo Strip: ไฟล์ดิจิทัล/QR เป็นแถบเดี่ยว 2x6
-    quality: 'high', // 'high' = 2400x3600 (600 DPI) · 'standard' = 1200x1800 (300 DPI)
+    quality: 'high', // 'high' = 2400x3600 บีบอัดอัจฉริยะ · 'max' = บีบอัดน้อย · 'standard' = 1200x1800
+    format: 'jpeg', // 'jpeg' (รองรับทุกอุปกรณ์) | 'webp' (ไฟล์เล็กสุด คมชัดเท่าเดิม)
     publicBaseUrl: '', // เว้นว่าง = ใช้โดเมนปัจจุบัน
     uploadKey: '',
   },

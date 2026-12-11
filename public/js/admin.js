@@ -4,34 +4,64 @@
 // ─────────────────────────────────────────────────────────────
 import { CANVAS_H, CANVAS_W, FILTERS, SLOT_PRESETS, STRIP_W } from './layouts.js';
 import { DEFAULT_SETTINGS, getPath, getSettings, replaceSettings, resetSettings, setSetting } from './settings.js';
-import { deleteCustomTemplate, saveCustomTemplate } from './templates.js';
+import { deleteCloudTemplate, deleteCustomTemplate, saveCloudTemplate, saveCustomTemplate } from './templates.js';
 import { composeSheet, makePlaceholder, renderTemplatePreview, roundRectPath } from './compositor.js';
 import * as camera from './camera.js';
 import { imageBoxMm, printImage, printTestBorder } from './print.js';
 import { icon } from './icons.js';
-import { $, $$, confirmDialog, downloadBlob, esc, fileStamp, fmtTime, loadImage, randomString, toast } from './util.js';
+import { $, $$, confirmDialog, downloadBlob, esc, fileStamp, fmtBytes, fmtTime, loadImage, randomString, toast } from './util.js';
 
 const S = () => getSettings();
 let ctx = null;
 let root = null;
-let serverPin = '';
+let serverPin = (() => {
+  try {
+    return sessionStorage.getItem('asbooth.serverPin') || '';
+  } catch {
+    return '';
+  }
+})();
 let activeTab = 'general';
 let editor = null;
 let galleryCache = null;
+let serverSecurity = null;
+const selectedIds = new Set();
 const queueUrls = [];
+
+async function fetchServerSecurity(timeoutMs = 3500) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch('/api/config', { cache: 'no-store', signal: ctrl.signal });
+    if (!res.ok) return { online: false, adminPinConfigured: false, uploadKeyConfigured: false };
+    const data = await res.json();
+    serverSecurity = {
+      online: true,
+      adminPinConfigured: !!data?.security?.adminPinConfigured,
+      uploadKeyConfigured: !!data?.security?.uploadKeyConfigured,
+    };
+    return serverSecurity;
+  } catch {
+    return { online: false, adminPinConfigured: false, uploadKeyConfigured: false };
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 const TABS = [
   ['general', 'ทั่วไป', 'sliders'],
   ['camera', 'กล้อง', 'camera'],
   ['frames', 'กรอบรูป', 'grid'],
   ['print', 'การพิมพ์', 'printer'],
-  ['gallery', 'จอประชาสัมพันธ์', 'monitor'],
+  ['gallery', 'จัดการภาพบนโฮส', 'image'],
   ['system', 'ระบบ', 'power'],
 ];
 
 export function initAdmin(context) {
   ctx = context;
   root = document.getElementById('adminRoot');
+  const hashTab = location.hash.replace(/^#/, '');
+  if (TABS.some(([id]) => id === hashTab)) activeTab = hashTab;
 
   // หน้า /admin แยก: เปิด PIN ทันที
   if (ctx.standalone) {
@@ -75,7 +105,6 @@ function showPinPad() {
     <div class="card w-[22rem] bg-white/90 p-8 text-center animate-pop-in" data-box>
       <div class="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-brand-br text-white shadow-lg shadow-pink-500/30">${icon('lock', 'w-8 h-8')}</div>
       <h3 class="mt-4 text-2xl font-bold">สำหรับ<span class="text-gradient">ผู้ดูแลระบบ</span></h3>
-      <p class="text-ink-500">ใส่ PIN เพื่อเข้าหน้าตั้งค่า</p>
       <div data-dots class="my-6 flex h-6 justify-center gap-3"></div>
       <div class="grid grid-cols-3 gap-3">
         ${keys
@@ -91,7 +120,8 @@ function showPinPad() {
   document.body.appendChild(wrap);
   const dots = wrap.querySelector('[data-dots]');
   const render = () => {
-    dots.innerHTML = Array.from({ length: Math.max(4, pin.length) }, (_, i) =>
+    const slots = Math.min(12, Math.max(4, pin.length));
+    dots.innerHTML = Array.from({ length: slots }, (_, i) =>
       `<span class="h-4 w-4 rounded-full ${i < pin.length ? 'bg-gradient-to-br from-pink-500 to-purple-600 scale-110' : 'bg-ink-200'} transition"></span>`,
     ).join('');
   };
@@ -100,31 +130,93 @@ function showPinPad() {
     window.removeEventListener('keydown', onKey, true);
     if (!opened) ctx.onOpenChange(false);
   };
-  const submit = () => {
-    if (pin && pin === String(S().adminPin)) {
+  // โหลดสถานะความปลอดภัยจากโฮสล่วงหน้า (ถ้าโฮสตั้ง ADMIN_PIN ไว้แล้ว จะปิดรหัสเริ่มต้น 1234 อัตโนมัติ)
+  const secPromise = fetchServerSecurity();
+  let checking = false;
+  const shakeFail = (msg = 'PIN ไม่ถูกต้อง') => {
+    const box = wrap.querySelector('[data-box]');
+    box.animate([{ transform: 'translateX(-10px)' }, { transform: 'translateX(10px)' }, { transform: 'none' }], { duration: 250, iterations: 2 });
+    pin = '';
+    render();
+    toast(msg, 'error', 4000);
+  };
+  const submit = async () => {
+    if (!pin || checking) return;
+    const okBtn = wrap.querySelector('[data-k="ok"]');
+    checking = true;
+    okBtn.disabled = true;
+    okBtn.textContent = 'กำลังตรวจสอบ…';
+    let sec;
+    try {
+      sec = await secPromise;
+    } catch {
+      sec = { online: false, adminPinConfigured: false };
+    }
+
+    // โหมดโฮสสาธารณะที่ตั้ง ADMIN_PIN แล้ว: บังคับตรวจสอบกับเซิร์ฟเวอร์ (ไม่ให้เดา 1234 เข้าได้)
+    if (sec.online && sec.adminPinConfigured) {
+      let status = 0;
+      let errMsg = '';
+      try {
+        const res = await fetch('/api/manage/verify', { headers: { 'X-Admin-Pin': pin } });
+        status = res.status;
+        if (!res.ok) {
+          const d = await res.json().catch(() => ({}));
+          errMsg = d.error || '';
+        }
+      } catch {
+        // เน็ตหลุดกะทันหัน → อนุญาตใช้ PIN ในเครื่องเฉพาะโหมดออฟไลน์
+        status = -1;
+      } finally {
+        checking = false;
+        okBtn.disabled = false;
+        okBtn.textContent = 'เข้าสู่ระบบ';
+      }
+      if (status === 200) {
+        serverPin = pin;
+        try {
+          sessionStorage.setItem('asbooth.serverPin', pin);
+        } catch {
+          /* ignore */
+        }
+        close(true);
+        openPanel();
+        return;
+      }
+      if (status === -1 && pin === String(S().adminPin)) {
+        close(true);
+        openPanel();
+        toast('เข้าสู่ระบบด้วย PIN ออฟไลน์', 'warn');
+        return;
+      }
+      shakeFail(status === 429 ? errMsg || 'ลองรหัสผิดหลายครั้งเกินไป กรุณารอสักครู่' : 'PIN ไม่ถูกต้อง');
+      return;
+    }
+
+    // โหมดออฟไลน์หรือยังไม่ได้ตั้ง ADMIN_PIN บนเซิร์ฟเวอร์ → ใช้ PIN ของเครื่อง
+    checking = false;
+    okBtn.disabled = false;
+    okBtn.textContent = 'เข้าสู่ระบบ';
+    if (pin === String(S().adminPin)) {
       serverPin = serverPin || pin;
       close(true);
       openPanel();
-    } else {
-      const box = wrap.querySelector('[data-box]');
-      box.animate([{ transform: 'translateX(-10px)' }, { transform: 'translateX(10px)' }, { transform: 'none' }], { duration: 250, iterations: 2 });
-      pin = '';
-      render();
-      toast('PIN ไม่ถูกต้อง', 'error');
+      return;
     }
+    shakeFail('PIN ไม่ถูกต้อง');
   };
   const press = (k) => {
     if (k === 'cancel') return close(false);
     if (k === 'del') pin = pin.slice(0, -1);
     else if (k === 'ok') return submit();
-    else if (pin.length < 12) pin += k;
+    else if (pin.length < 32) pin += k;
     render();
   };
   const onKey = (e) => {
-    if (/^\d$/.test(e.key)) press(e.key);
-    else if (e.key === 'Backspace') press('del');
+    if (e.key === 'Backspace') press('del');
     else if (e.key === 'Enter') press('ok');
     else if (e.key === 'Escape') press('cancel');
+    else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) press(e.key);
     else return;
     e.preventDefault();
     e.stopPropagation();
@@ -288,9 +380,21 @@ function tabGeneral(m) {
       'การส่งไฟล์',
       row('อัปโหลดขึ้น Cloudflare R2 + แสดง QR Code', sw('delivery.upload'), 'ปิด = โหมดออฟไลน์ล้วน (ถ่าย/ปริ้นต์/เซฟลงเครื่อง)') +
         row(
-          'ความคมชัดของไฟล์ภาพ',
-          sel('delivery.quality', [['high', 'คมชัดสูง · 2400x3600 (แนะนำ)'], ['standard', 'มาตรฐาน · 1200x1800 (ไฟล์เล็ก)']]),
-          'คมชัดสูง: ไฟล์ละ ~2–4 MB · Photo Strip 2x6 = 1200x3600 · ใช้ทั้งไฟล์ดาวน์โหลดและงานปริ้นต์',
+          'ความคมชัด & การบีบอัดภาพ',
+          sel('delivery.quality', [
+            ['high', 'คมชัดสูง · บีบอัดอัจฉริยะ (แนะนำ)'],
+            ['max', 'คมชัดสูงสุด · บีบอัดน้อย (ไฟล์ใหญ่)'],
+            ['standard', 'มาตรฐาน · 1200x1800 (ไฟล์เล็กมาก)'],
+          ]),
+          'บีบอัดอัจฉริยะ: คงความละเอียด 2400x3600 (Strip 1200x3600) แต่ลดขนาดไฟล์เหลือ ~500–950 KB โดยคุณภาพคมชัดใกล้เคียงเดิม · งานปริ้นต์ยังคมชัดเต็มที่',
+        ) +
+        row(
+          'รูปแบบไฟล์ภาพบนโฮส',
+          sel('delivery.format', [
+            ['jpeg', 'JPEG (.jpg) · รองรับทุกมือถือ/แอป (แนะนำ)'],
+            ['webp', 'WebP (.webp) · ไฟล์เล็กสุด คมชัดเท่าเดิม'],
+          ]),
+          'JPEG ใช้ได้ทุกอุปกรณ์และร้านอัดรูป · WebP ลดขนาดไฟล์เพิ่มอีก ~35% ที่ความคมชัดเท่าเดิม',
         ) +
         row('Photo Strip: ไฟล์ดิจิทัลเป็นแถบเดี่ยว 2x6', sw('delivery.stripSingle'), 'ปิด = ไฟล์ 4x6 ที่มี 2 แถบเหมือนตอนปริ้นต์') +
         row('Auto-Save ไฟล์ .jpg ลงเครื่อง', sw('delivery.autoSave'), 'บันทึกลงโฟลเดอร์ Downloads (ปิด "ถามตำแหน่งที่จะบันทึก" ใน Chrome)') +
@@ -383,42 +487,90 @@ async function tabCamera(m) {
   refresh();
 }
 
-// ═════════ Tab: กรอบรูป ═════════
+// ═════════ Tab: กรอบรูป (Cloud Frames บน R2 + แคชออฟไลน์) ═════════
 async function tabFrames(m) {
   const all = ctx.getTemplates();
   const disabled = new Set(S().templates.disabled || []);
+  const localOnly = all.filter((t) => !t.builtin && t.source !== 'cloud');
+  const cloudCount = all.filter((t) => !t.builtin && t.source === 'cloud').length;
   m.innerHTML = `
-    <h2 class="mb-6 text-3xl font-bold">จัดการกรอบรูป</h2>
+    <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 class="text-3xl font-bold">จัดการกรอบรูป</h2>
+        <p class="mt-1 text-sm text-ink-500">กรอบที่เก็บขึ้นโฮส Cloudflare R2 (${cloudCount} กรอบ) จะใช้งานได้เหมือนกันทุกเครื่อง และแคชไว้ใช้งานแบบออฟไลน์อัตโนมัติ</p>
+      </div>
+      <button class="btn btn-secondary btn-sm" data-sync-frames>${icon('refresh', 'w-4 h-4')} โหลดกรอบจากโฮส</button>
+    </div>
+    ${
+      localOnly.length
+        ? `<div class="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-amber-50 p-4 text-amber-900 ring-1 ring-amber-200">
+            <div class="text-sm"><b>มีกรอบในเครื่องนี้ ${localOnly.length} กรอบที่ยังไม่ถูกเก็บขึ้นโฮส</b> — เครื่องอื่นจะยังไม่เห็นกรอบเหล่านี้</div>
+            <button class="btn btn-dark btn-sm" data-migrate-all>${icon('cloud', 'w-4 h-4')} อัปโหลดทั้งหมดขึ้นโฮส (R2)</button>
+          </div>`
+        : ''
+    }
     ${section('ตัวเลือก', row('เขียนชื่องาน + วันที่ลงบนกรอบมาตรฐานอัตโนมัติ', sw('templates.drawText')))}
     <section class="mb-10">
       <h3 class="text-lg font-bold">กรอบรูปทั้งหมด</h3>
       <p class="mb-3 text-sm text-ink-500">เปิด/ปิดกรอบที่ให้ผู้ใช้เลือก และกำหนดกรอบเริ่มต้น</p>
       <div class="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-4" data-tpl-grid>
         ${all
-          .map(
-            (t) => `
+          .map((t) => {
+            const isCloud = !t.builtin && t.source === 'cloud';
+            const isLocal = !t.builtin && t.source !== 'cloud';
+            return `
           <div class="rounded-2xl bg-white/90 p-3 shadow-sm ring-1 ring-ink-100 transition hover:shadow-lg hover:shadow-pink-500/10" data-id="${esc(t.id)}">
-            <div class="relative aspect-[2/3] overflow-hidden rounded-xl bg-gradient-to-br from-pink-50 to-purple-50"><img data-prev class="absolute inset-0 h-full w-full object-contain p-1" alt="" /></div>
-            <div class="mt-2 font-semibold leading-tight">${esc(t.name)}</div>
-            <div class="text-xs text-ink-500">${t.builtin ? 'มาตรฐาน' : 'อัปโหลดเอง'} · ${t.kind === 'strip' ? 'Strip 2x6' : '4x6'} · ${t.slots.length} ช่อง</div>
+            <div class="relative aspect-[2/3] overflow-hidden rounded-xl bg-gradient-to-br from-pink-50 to-purple-50">
+              <img data-prev class="absolute inset-0 h-full w-full object-contain p-1" alt="" />
+              ${isCloud ? `<span class="chip absolute left-2 top-2 bg-emerald-600/90 px-2 py-0.5 text-[11px] text-white shadow">${icon('cloud', 'w-3 h-3')} บนโฮส</span>` : ''}
+              ${isLocal ? `<span class="chip absolute left-2 top-2 bg-amber-500/95 px-2 py-0.5 text-[11px] text-white shadow">เฉพาะเครื่องนี้</span>` : ''}
+            </div>
+            <div class="mt-2 truncate font-semibold leading-tight" title="${esc(t.name)}">${esc(t.name)}</div>
+            <div class="text-xs text-ink-500">${t.builtin ? 'มาตรฐาน' : isCloud ? 'บนโฮส R2' : 'ในเครื่องนี้'} · ${t.kind === 'strip' ? 'Strip 2x6' : '4x6'} · ${t.slots.length} ช่อง${t.size ? ` · ${fmtBytes(t.size)}` : ''}</div>
             <div class="mt-3 flex items-center justify-between">
               <label class="flex items-center gap-2 text-sm"><input type="checkbox" class="switch" data-enable ${disabled.has(t.id) ? '' : 'checked'} /> ใช้งาน</label>
               <label class="flex items-center gap-1 text-sm"><input type="radio" name="defTpl" class="accent-purple-500" data-default ${S().templates.defaultId === t.id ? 'checked' : ''} /> ค่าเริ่มต้น</label>
             </div>
-            <div class="mt-3 flex gap-2">
+            <div class="mt-3 flex gap-1.5">
               ${
                 t.builtin
                   ? `<a class="btn btn-secondary btn-sm flex-1" href="${esc(t.frame)}" download>${icon('download', 'w-4 h-4')} PNG ต้นแบบ</a>`
-                  : `<button class="btn btn-secondary btn-sm flex-1" data-edit>แก้ไข</button><button class="btn btn-sm bg-rose-50 text-rose-600 hover:bg-rose-100" data-del>${icon('trash', 'w-4 h-4')}</button>`
+                  : `${isLocal ? `<button class="btn btn-soft btn-sm px-2.5" data-push title="อัปโหลดขึ้นโฮส R2">${icon('cloud', 'w-4 h-4')}</button>` : ''}<button class="btn btn-secondary btn-sm flex-1" data-edit>แก้ไข</button><button class="btn btn-sm bg-rose-50 px-2.5 text-rose-600 hover:bg-rose-100" data-del title="ลบ">${icon('trash', 'w-4 h-4')}</button>`
               }
             </div>
-          </div>`,
-          )
+          </div>`;
+          })
           .join('')}
       </div>
     </section>
     <section class="rounded-3xl bg-gradient-to-br from-pink-50 to-purple-50 p-6 ring-1 ring-pink-100" data-editor></section>`;
   bindForm(m);
+
+  m.querySelector('[data-sync-frames]').addEventListener('click', async () => {
+    await ctx.reloadTemplates();
+    tabFrames(m);
+    toast('ซิงก์กรอบรูปจากโฮสแล้ว ✓', 'success');
+  });
+
+  m.querySelector('[data-migrate-all]')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    btn.textContent = 'กำลังอัปโหลด…';
+    let okCount = 0;
+    try {
+      for (const tpl of localOnly) {
+        await saveCloudTemplate(tpl, serverPin);
+        okCount += 1;
+      }
+      await ctx.reloadTemplates();
+      toast(`อัปโหลดขึ้นโฮสแล้ว ${okCount} กรอบ ✓`, 'success');
+      tabFrames(m);
+    } catch (err) {
+      toast(`อัปโหลดไม่สำเร็จ: ${err.message}`, 'error', 5000);
+      btn.disabled = false;
+      btn.innerHTML = `${icon('cloud', 'w-4 h-4')} อัปโหลดทั้งหมดขึ้นโฮส (R2)`;
+    }
+  });
 
   const grid = m.querySelector('[data-tpl-grid]');
   all.forEach(async (t) => {
@@ -441,21 +593,76 @@ async function tabFrames(m) {
     const card = e.target.closest('[data-id]');
     if (!card) return;
     const tpl = all.find((t) => t.id === card.dataset.id);
+    if (!tpl) return;
+    if (e.target.closest('[data-push]')) {
+      try {
+        await saveCloudTemplate(tpl, serverPin);
+        await ctx.reloadTemplates();
+        toast(`อัปโหลด "${tpl.name}" ขึ้นโฮสแล้ว ✓`, 'success');
+        tabFrames(m);
+      } catch (err) {
+        toast(`อัปโหลดไม่สำเร็จ: ${err.message}`, 'error', 5000);
+      }
+      return;
+    }
     if (e.target.closest('[data-del]')) {
-      if (!(await confirmDialog({ title: 'ลบกรอบรูปนี้?', message: tpl.name, okText: 'ลบ', danger: true }))) return;
-      await deleteCustomTemplate(tpl.id);
-      await ctx.reloadTemplates();
-      tabFrames(m);
+      const isCloud = tpl.source === 'cloud';
+      const ok = await confirmDialog({
+        title: `ลบกรอบรูป "${tpl.name}"?`,
+        message: isCloud ? 'กรอบนี้จะถูกลบออกจากโฮส Cloudflare R2 ถาวร และหายจากทุกเครื่องที่ใช้ระบบนี้' : 'ลบกรอบนี้ออกจากเครื่องนี้',
+        okText: 'ลบถาวร',
+        danger: true,
+      });
+      if (!ok) return;
+      try {
+        if (isCloud) await deleteCloudTemplate(tpl.id, serverPin);
+        else await deleteCustomTemplate(tpl.id);
+        await ctx.reloadTemplates();
+        toast('ลบกรอบรูปแล้ว ✓', 'success');
+        tabFrames(m);
+      } catch (err) {
+        toast(`ลบไม่สำเร็จ: ${err.message}`, 'error', 5000);
+      }
+      return;
     }
     if (e.target.closest('[data-edit]')) {
-      editor = { id: tpl.id, name: tpl.name, kind: tpl.kind, slots: structuredClone(tpl.slots), drawText: !!tpl.drawText, blob: tpl.blob, img: null, radius: medianRadius(tpl.slots) };
-      editor.img = await loadImage(URL.createObjectURL(tpl.blob));
+      const imgUrl = tpl.blob ? URL.createObjectURL(tpl.blob) : tpl.frame;
+      editor = {
+        id: tpl.id,
+        name: tpl.name,
+        kind: tpl.kind,
+        slots: structuredClone(tpl.slots),
+        drawText: !!tpl.drawText,
+        blob: tpl.blob || null,
+        hasRemoteImage: tpl.source === 'cloud',
+        saveToCloud: true,
+        img: null,
+        radius: medianRadius(tpl.slots),
+      };
+      try {
+        if (imgUrl) editor.img = await loadImage(imgUrl);
+      } catch {
+        /* ignore */
+      }
       renderEditor(m.querySelector('[data-editor]'));
       m.querySelector('[data-editor]').scrollIntoView({ behavior: 'smooth' });
     }
   });
 
-  if (!editor) editor = { id: null, name: '', kind: 'full', slots: structuredClone(SLOT_PRESETS.full[0].slots), drawText: false, blob: null, img: null, radius: 0 };
+  if (!editor) {
+    editor = {
+      id: null,
+      name: '',
+      kind: 'full',
+      slots: structuredClone(SLOT_PRESETS.full[0].slots),
+      drawText: false,
+      blob: null,
+      hasRemoteImage: false,
+      saveToCloud: true,
+      img: null,
+      radius: 0,
+    };
+  }
   renderEditor(m.querySelector('[data-editor]'));
 }
 
@@ -471,7 +678,7 @@ function renderEditor(box) {
     <div class="mt-5 grid gap-6 xl:grid-cols-[1fr_20rem]">
       <div class="space-y-4">
         <div class="grid gap-4 sm:grid-cols-2">
-          <div><label class="label">ไฟล์กรอบ (.png)</label><input type="file" accept="image/png" class="input pt-2" data-file /></div>
+          <div><label class="label">ไฟล์กรอบ (.png)${ed.hasRemoteImage && !ed.blob ? ' <span class="text-xs text-emerald-600">(ใช้ไฟล์เดิมบนโฮสได้)</span>' : ''}</label><input type="file" accept="image/png" class="input pt-2" data-file /></div>
           <div><label class="label">ชื่อกรอบ</label><input class="input" data-name maxlength="40" value="${esc(ed.name)}" placeholder="เช่น กรอบงานปีใหม่" /></div>
           <div><label class="label">ประเภท</label>
             <select class="input" data-kind>
@@ -515,8 +722,12 @@ function renderEditor(box) {
             </tbody>
           </table>
         </div>
-        <div class="flex gap-3">
-          <button class="btn btn-primary btn-md" data-save>${icon('save', 'w-5 h-5')} บันทึกกรอบรูป</button>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <label class="flex items-center gap-2.5 text-sm font-medium text-ink-700">
+            <input type="checkbox" class="switch" data-cloud ${ed.saveToCloud !== false ? 'checked' : ''} />
+            เก็บขึ้นโฮส Cloudflare R2 (ใช้ได้ทุกเครื่อง · ไม่ลบใน 7 วัน)
+          </label>
+          <button class="btn btn-primary btn-md" data-save>${icon('cloud', 'w-5 h-5')} บันทึกกรอบรูป</button>
         </div>
       </div>
       <div>
@@ -529,7 +740,7 @@ function renderEditor(box) {
   drawEditorPreview(canvas);
 
   box.querySelector('[data-new]')?.addEventListener('click', () => {
-    editor = { id: null, name: '', kind: 'full', slots: structuredClone(SLOT_PRESETS.full[0].slots), drawText: false, blob: null, img: null, radius: 0 };
+    editor = { id: null, name: '', kind: 'full', slots: structuredClone(SLOT_PRESETS.full[0].slots), drawText: false, blob: null, hasRemoteImage: false, saveToCloud: true, img: null, radius: 0 };
     renderEditor(box);
   });
   box.querySelector('[data-file]').addEventListener('change', async (e) => {
@@ -581,6 +792,9 @@ function renderEditor(box) {
   box.querySelector('[data-drawtext]').addEventListener('change', (e) => {
     ed.drawText = e.target.checked;
   });
+  box.querySelector('[data-cloud]').addEventListener('change', (e) => {
+    ed.saveToCloud = e.target.checked;
+  });
   const setAllRadius = (v) => {
     ed.radius = Math.max(0, Math.round(Number(v) || 0));
     ed.slots.forEach((sl) => (sl.r = ed.radius));
@@ -605,15 +819,31 @@ function renderEditor(box) {
       renderEditor(box);
     }
   });
-  box.querySelector('[data-save]').addEventListener('click', async () => {
-    if (!ed.blob) return toast('กรุณาเลือกไฟล์กรอบ .png', 'warn');
+  box.querySelector('[data-save]').addEventListener('click', async (e) => {
+    if (!ed.blob && !ed.hasRemoteImage) return toast('กรุณาเลือกไฟล์กรอบ .png', 'warn');
     if (!ed.slots.length) return toast('ต้องมีช่องรูปอย่างน้อย 1 ช่อง', 'warn');
+    const btn = e.currentTarget;
     const id = ed.id || `custom-${randomString(6)}`;
-    await saveCustomTemplate({ id, name: ed.name || 'กรอบของฉัน', kind: ed.kind, slots: ed.slots, drawText: ed.drawText, blob: ed.blob, bg: '#ffffff' });
-    await ctx.reloadTemplates();
-    editor = null;
-    toast('บันทึกกรอบรูปแล้ว ✓', 'success');
-    tabFrames(main());
+    const payload = { id, name: ed.name || 'กรอบของฉัน', kind: ed.kind, slots: ed.slots, drawText: ed.drawText, blob: ed.blob, bg: '#ffffff' };
+    btn.disabled = true;
+    btn.textContent = ed.saveToCloud !== false ? 'กำลังอัปโหลดขึ้นโฮส…' : 'กำลังบันทึก…';
+    try {
+      if (ed.saveToCloud !== false) {
+        await saveCloudTemplate(payload, serverPin);
+        toast('บันทึกกรอบขึ้นโฮส R2 แล้ว ✓ (ใช้ได้ทุกเครื่อง)', 'success');
+      } else {
+        if (!ed.blob) throw new Error('กรุณาเลือกไฟล์กรอบ .png ใหม่หากต้องการบันทึกเฉพาะในเครื่อง');
+        await saveCustomTemplate(payload);
+        toast('บันทึกกรอบลงเครื่องนี้แล้ว ✓', 'success');
+      }
+      await ctx.reloadTemplates();
+      editor = null;
+      tabFrames(main());
+    } catch (err) {
+      toast(`บันทึกไม่สำเร็จ: ${err.message}`, 'error', 5000);
+      btn.disabled = false;
+      btn.innerHTML = `${icon('cloud', 'w-5 h-5')} บันทึกกรอบรูป`;
+    }
   });
 }
 
@@ -847,31 +1077,38 @@ function renderPrintPreview(box, info) {
   info.textContent = `ขนาดภาพที่พิมพ์ ≈ ${b.w.toFixed(1)} x ${b.h.toFixed(1)} mm · ขอบซ้าย/ขวา ≈ ${((cells[0].w - b.w) / 2).toFixed(1)} mm · บน/ล่าง ≈ ${((cells[0].h - b.h) / 2).toFixed(1)} mm`;
 }
 
-// ═════════ Tab: จอประชาสัมพันธ์ (Gallery Moderation) ═════════
+// ═════════ Tab: จัดการภาพบนโฮส (R2 Gallery & Deletion) ═════════
 function tabGallery(m) {
   m.innerHTML = `
     <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
-      <h2 class="text-3xl font-bold">จัดการภาพบนจอประชาสัมพันธ์</h2>
+      <div>
+        <h2 class="text-3xl font-bold">จัดการภาพบนโฮส</h2>
+        <p class="mt-1 text-sm text-ink-500">ดูขนาดไฟล์ ซ่อน/แสดงบนจอประชาสัมพันธ์ และลบภาพที่บันทึกอยู่บน Cloudflare R2 ถาวร</p>
+      </div>
       <div class="flex gap-2">
         <a href="/display" target="_blank" rel="noopener" class="btn btn-primary btn-sm">${icon('monitor', 'w-4 h-4')} เปิด /display</a>
         <a href="/display?mode=grid" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">${icon('grid', 'w-4 h-4')} Grid Wall</a>
       </div>
     </div>
-    <div class="mb-6 flex flex-wrap items-end gap-3 rounded-2xl bg-gradient-to-r from-pink-50 to-purple-50 p-4 ring-1 ring-pink-100">
+    <div class="mb-4 flex flex-wrap items-end gap-3 rounded-2xl bg-gradient-to-r from-pink-50 to-purple-50 p-4 ring-1 ring-pink-100">
       <div>
         <label class="label">Admin PIN ของเซิร์ฟเวอร์ (ADMIN_PIN)</label>
-        <input type="password" class="input w-64" data-pin autocomplete="off" />
+        <input type="password" class="input w-64" data-pin autocomplete="off" placeholder="ใส่ ADMIN_PIN แล้วกดโหลด" />
       </div>
       <button class="btn btn-dark btn-sm h-11" data-load>${icon('refresh', 'w-4 h-4')} โหลดรายการภาพ</button>
-      <div class="ml-auto flex gap-4 text-sm" data-stats></div>
+      <div class="ml-auto flex flex-wrap gap-3 text-sm" data-stats></div>
     </div>
+    <div data-bulk class="mb-5" hidden></div>
     <div data-queue class="mb-6"></div>
-    <div data-list class="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-4"></div>`;
+    <div data-list class="grid grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] gap-4"></div>`;
 
   const pinInput = m.querySelector('[data-pin]');
   pinInput.value = serverPin;
   pinInput.addEventListener('input', () => {
     serverPin = pinInput.value;
+  });
+  pinInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') loadGallery(m);
   });
   m.querySelector('[data-load]').addEventListener('click', () => loadGallery(m));
   renderQueue(m.querySelector('[data-queue]'));
@@ -881,69 +1118,230 @@ function tabGallery(m) {
 
 async function loadGallery(m) {
   const list = m.querySelector('[data-list]');
-  list.innerHTML = `<p class="col-span-full text-ink-500">กำลังโหลด…</p>`;
+  const bulk = m.querySelector('[data-bulk]');
+  if (bulk) bulk.hidden = true;
+  list.innerHTML = `<p class="col-span-full text-ink-500">กำลังโหลดรายการภาพจากโฮส…</p>`;
   try {
     galleryCache = await adminApi('/api/gallery?all=1&limit=500');
+    try {
+      if (serverPin) sessionStorage.setItem('asbooth.serverPin', serverPin);
+    } catch {
+      /* ignore */
+    }
+    selectedIds.clear();
     renderGallery(m, galleryCache);
   } catch (err) {
-    list.innerHTML = `<p class="col-span-full rounded-xl bg-rose-50 p-4 text-rose-700">โหลดไม่สำเร็จ: ${esc(err.message)}</p>`;
+    const isUnset = /ADMIN_PIN/.test(err.message) && /ยังไม่ได้ตั้งค่า/.test(err.message);
+    list.innerHTML = `
+      <div class="col-span-full rounded-2xl bg-rose-50 p-5 text-rose-800 ring-1 ring-rose-200">
+        <b class="flex items-center gap-2">${icon('alert', 'w-5 h-5 shrink-0')} โหลดรายการภาพจากโฮสไม่สำเร็จ: ${esc(err.message)}</b>
+        ${
+          isUnset
+            ? `<p class="mt-2 text-sm text-rose-700">กรุณาตั้งค่า Secret ชื่อ <b>ADMIN_PIN</b> ใน Cloudflare Pages (Settings → Variables and Secrets) หรือรัน <code>npx wrangler pages secret put ADMIN_PIN --project-name as-booth</code> แล้ว Deploy ซ้ำครับ</p>`
+            : `<p class="mt-1.5 text-sm text-rose-700">ตรวจสอบว่ากรอก <b>ADMIN_PIN</b> ด้านบนตรงกับที่ตั้งไว้บนเซิร์ฟเวอร์ แล้วกด <b>โหลดรายการภาพ</b> อีกครั้ง</p>`
+        }
+      </div>`;
   }
+}
+
+function renderBulkBar(m, data) {
+  const bulk = m.querySelector('[data-bulk]');
+  if (!bulk) return;
+  if (!data.items.length) {
+    bulk.hidden = true;
+    return;
+  }
+  // กรองเฉพาะ ID ที่ยังมีอยู่ในรายการปัจจุบัน
+  const present = new Set(data.items.map((x) => x.id));
+  for (const id of [...selectedIds]) {
+    if (!present.has(id)) selectedIds.delete(id);
+  }
+  const count = selectedIds.size;
+  const allSelected = count > 0 && count === data.items.length;
+  const selectedBytes = data.items.reduce((sum, x) => sum + (selectedIds.has(x.id) ? x.size || 0 : 0), 0);
+
+  bulk.hidden = false;
+  bulk.innerHTML = `
+    <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white/90 px-4 py-3 shadow-sm ring-1 ring-ink-100">
+      <div class="flex flex-wrap items-center gap-2">
+        <button class="btn btn-secondary btn-sm" data-sel-all>
+          ${icon(allSelected ? 'x' : 'check', 'w-4 h-4')} ${allSelected ? 'ยกเลิกเลือกทั้งหมด' : `เลือกทั้งหมด (${data.items.length})`}
+        </button>
+        <button class="btn btn-danger btn-sm" data-del-sel ${count ? '' : 'disabled'}>
+          ${icon('trash', 'w-4 h-4')} ลบที่เลือก${count ? ` (${count} ภาพ${selectedBytes ? ` · ${fmtBytes(selectedBytes)}` : ''})` : ''}
+        </button>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        ${data.hidden > 0 ? `<button class="btn btn-sm bg-amber-50 text-amber-800 ring-1 ring-amber-200 hover:bg-amber-100" data-del-hidden>${icon('trash', 'w-4 h-4')} ลบภาพที่ซ่อน (${data.hidden})</button>` : ''}
+        <button class="btn btn-sm bg-rose-50 text-rose-700 ring-1 ring-rose-200 hover:bg-rose-100" data-del-all>${icon('trash', 'w-4 h-4')} ล้างภาพทั้งหมดบนโฮส</button>
+      </div>
+    </div>`;
+
+  bulk.querySelector('[data-sel-all]').addEventListener('click', () => {
+    if (allSelected) selectedIds.clear();
+    else data.items.forEach((x) => selectedIds.add(x.id));
+    renderGallery(m, data);
+  });
+
+  bulk.querySelector('[data-del-sel]').addEventListener('click', async () => {
+    const ids = [...selectedIds];
+    if (!ids.length) return;
+    const ok = await confirmDialog({
+      title: `ลบภาพที่เลือก ${ids.length} ภาพ?`,
+      message: `ภาพทั้ง ${ids.length} ภาพ${selectedBytes ? ` (${fmtBytes(selectedBytes)})` : ''} จะถูกลบออกจากโฮส R2 ถาวร และลิงก์ QR เดิมจะใช้ไม่ได้อีก`,
+      okText: `ลบถาวร ${ids.length} ภาพ`,
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      await adminApi('/api/manage/bulk-delete', { method: 'POST', body: { ids } });
+      const removed = new Set(ids);
+      data.items = data.items.filter((x) => !removed.has(x.id));
+      selectedIds.clear();
+      recalcGalleryStats(data);
+      renderGallery(m, data);
+      toast(`ลบภาพแล้ว ${ids.length} ภาพ ✓`, 'success');
+    } catch (err) {
+      toast(`ลบไม่สำเร็จ: ${err.message}`, 'error', 4000);
+    }
+  });
+
+  bulk.querySelector('[data-del-hidden]')?.addEventListener('click', async () => {
+    const ok = await confirmDialog({
+      title: `ลบภาพที่ซ่อนอยู่ทั้งหมด (${data.hidden} ภาพ)?`,
+      message: 'ภาพที่ถูกซ่อนจากจอประชาสัมพันธ์ทั้งหมดจะถูกลบออกจากโฮส R2 ถาวร',
+      okText: 'ลบภาพที่ซ่อนทั้งหมด',
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      const res = await adminApi('/api/manage/bulk-delete', { method: 'POST', body: { mode: 'hidden' } });
+      data.items = data.items.filter((x) => x.show);
+      selectedIds.clear();
+      recalcGalleryStats(data);
+      renderGallery(m, data);
+      toast(`ลบภาพที่ซ่อนแล้ว ${res.deleted || 0} ภาพ ✓`, 'success');
+    } catch (err) {
+      toast(`ลบไม่สำเร็จ: ${err.message}`, 'error', 4000);
+    }
+  });
+
+  bulk.querySelector('[data-del-all]').addEventListener('click', async () => {
+    const ok = await confirmDialog({
+      title: `ล้างภาพทั้งหมดบนโฮส (${data.total} ภาพ)?`,
+      message: `ภาพทั้งหมด${data.totalBytes ? ` (${fmtBytes(data.totalBytes)})` : ''} และภาพย่อบน Cloudflare R2 จะถูกลบถาวร (การตั้งค่าชื่องานยังคงอยู่)`,
+      okText: 'ยืนยันล้างทั้งหมด',
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      const res = await adminApi('/api/manage/bulk-delete', { method: 'POST', body: { mode: 'all' } });
+      data.items = [];
+      data.total = 0;
+      data.visible = 0;
+      data.hidden = 0;
+      data.totalBytes = 0;
+      selectedIds.clear();
+      renderGallery(m, data);
+      toast(`ล้างภาพทั้งหมดบนโฮสแล้ว (${res.deleted || 0} ภาพ) ✓`, 'success');
+    } catch (err) {
+      toast(`ล้างไม่สำเร็จ: ${err.message}`, 'error', 4000);
+    }
+  });
+}
+
+function recalcGalleryStats(data) {
+  data.total = data.items.length;
+  data.visible = data.items.filter((x) => x.show).length;
+  data.hidden = data.total - data.visible;
+  data.totalBytes = data.items.reduce((sum, x) => sum + (Number(x.size) || 0), 0);
 }
 
 function renderGallery(m, data) {
   m.querySelector('[data-stats]').innerHTML = `
-    <span>ทั้งหมด <b>${data.total}</b></span>
+    <span>ทั้งหมด <b>${data.total}</b> ภาพ</span>
     <span class="text-emerald-600">แสดง <b>${data.visible}</b></span>
-    <span class="text-ink-500">ซ่อน <b>${data.hidden}</b></span>`;
+    <span class="text-ink-500">ซ่อน <b>${data.hidden}</b></span>
+    <span class="text-purple-700">พื้นที่โฮส <b>${fmtBytes(data.totalBytes || 0)}</b></span>`;
+  renderBulkBar(m, data);
+
   const list = m.querySelector('[data-list]');
   if (!data.items.length) {
-    list.innerHTML = `<p class="col-span-full text-ink-500">ยังไม่มีภาพในระบบ</p>`;
+    list.innerHTML = `<p class="col-span-full rounded-2xl bg-white/70 p-8 text-center text-ink-500 ring-1 ring-ink-100">ยังไม่มีภาพที่บันทึกอยู่บนโฮส</p>`;
     return;
   }
   list.innerHTML = data.items
-    .map(
-      (it) => `
-      <div class="overflow-hidden rounded-2xl bg-white/90 shadow-sm ring-1 ring-ink-100 ${it.show ? '' : 'opacity-60'}" data-id="${esc(it.id)}">
+    .map((it) => {
+      const checked = selectedIds.has(it.id);
+      return `
+      <div class="overflow-hidden rounded-2xl bg-white/90 shadow-sm transition ${checked ? 'ring-2 ring-pink-500 shadow-pink-500/15' : 'ring-1 ring-ink-100'} ${it.show ? '' : 'opacity-65'}" data-id="${esc(it.id)}">
         <div class="relative aspect-[2/3] bg-ink-100">
-          <img src="${esc(it.thumb)}" loading="lazy" class="h-full w-full object-cover" alt="" />
-          <span class="chip absolute left-2 top-2 bg-ink-900/70 px-2 py-0.5 text-xs text-white">#${it.seq}</span>
-          ${it.show ? '' : `<span class="chip absolute right-2 top-2 bg-amber-500 px-2 py-0.5 text-xs text-white">ซ่อนอยู่</span>`}
+          <a href="/view?id=${encodeURIComponent(it.id)}" target="_blank" rel="noopener" class="block h-full w-full" title="เปิดดูภาพเต็ม">
+            <img src="${esc(it.thumb)}" loading="lazy" class="h-full w-full object-cover" alt="" />
+          </a>
+          <label class="absolute left-2 top-2 grid h-7 w-7 cursor-pointer place-items-center rounded-lg bg-white/90 shadow ring-1 ring-ink-200 hover:bg-white" title="เลือกภาพนี้">
+            <input type="checkbox" class="h-4 w-4 cursor-pointer accent-pink-500" data-select ${checked ? 'checked' : ''} />
+          </label>
+          <span class="chip absolute right-2 top-2 bg-ink-900/75 px-2 py-0.5 text-[11px] text-white">#${it.seq}</span>
+          ${it.size ? `<span class="chip absolute bottom-2 left-2 bg-ink-900/70 px-2 py-0.5 text-[11px] text-white">${esc(fmtBytes(it.size))}</span>` : ''}
+          ${it.show ? '' : `<span class="chip absolute bottom-2 right-2 bg-amber-500 px-2 py-0.5 text-[11px] text-white">ซ่อนอยู่</span>`}
         </div>
         <div class="p-3">
           <div class="truncate font-medium">${esc(it.nickname || '—')}</div>
           <div class="text-xs text-ink-500">${esc(fmtTime(it.createdAt))}</div>
-          <div class="mt-2 flex gap-2">
-            <button class="btn btn-sm flex-1 ${it.show ? 'btn-secondary' : 'bg-emerald-500 text-white hover:bg-emerald-600'}" data-toggle>
+          <div class="mt-2 flex gap-1.5">
+            <button class="btn btn-sm flex-1 px-2.5 ${it.show ? 'btn-secondary' : 'bg-emerald-500 text-white hover:bg-emerald-600'}" data-toggle>
               ${icon(it.show ? 'eyeOff' : 'eye', 'w-4 h-4')} ${it.show ? 'ซ่อน' : 'แสดง'}
             </button>
-            <button class="btn btn-sm bg-rose-50 text-rose-600 hover:bg-rose-100" data-delete title="ลบ">${icon('trash', 'w-4 h-4')}</button>
+            <a class="btn btn-secondary btn-sm px-2.5" href="/api/image/${encodeURIComponent(it.id)}?dl=1" title="ดาวน์โหลด">${icon('download', 'w-4 h-4')}</a>
+            <button class="btn btn-sm bg-rose-50 px-2.5 text-rose-600 hover:bg-rose-100" data-delete title="ลบออกจากโฮสถาวร">${icon('trash', 'w-4 h-4')}</button>
           </div>
         </div>
-      </div>`,
-    )
+      </div>`;
+    })
     .join('');
+
+  list.onchange = (e) => {
+    if (!e.target.matches('[data-select]')) return;
+    const card = e.target.closest('[data-id]');
+    if (!card) return;
+    if (e.target.checked) selectedIds.add(card.dataset.id);
+    else selectedIds.delete(card.dataset.id);
+    card.classList.toggle('ring-2', e.target.checked);
+    card.classList.toggle('ring-pink-500', e.target.checked);
+    card.classList.toggle('shadow-pink-500/15', e.target.checked);
+    card.classList.toggle('ring-1', !e.target.checked);
+    card.classList.toggle('ring-ink-100', !e.target.checked);
+    renderBulkBar(m, data);
+  };
+
   list.onclick = async (e) => {
     const card = e.target.closest('[data-id]');
     if (!card) return;
     const item = data.items.find((x) => x.id === card.dataset.id);
+    if (!item) return;
     try {
       if (e.target.closest('[data-toggle]')) {
         await adminApi(`/api/manage/${item.id}`, { method: 'POST', body: { show: !item.show } });
         item.show = !item.show;
-        data.visible += item.show ? 1 : -1;
-        data.hidden += item.show ? -1 : 1;
+        recalcGalleryStats(data);
         renderGallery(m, data);
         toast(item.show ? 'แสดงภาพบนจอแล้ว' : 'ซ่อนภาพจากจอแล้ว', 'success');
       }
       if (e.target.closest('[data-delete]')) {
-        const ok = await confirmDialog({ title: `ลบภาพ #${item.seq}?`, message: 'ภาพจะถูกลบออกจาก R2 ถาวร และลิงก์ QR จะใช้ไม่ได้อีก', okText: 'ลบถาวร', danger: true });
+        const ok = await confirmDialog({
+          title: `ลบภาพ #${item.seq}?`,
+          message: `ภาพนี้${item.size ? ` (${fmtBytes(item.size)})` : ''} จะถูกลบออกจากโฮส R2 ถาวร และลิงก์ QR จะใช้ไม่ได้อีก`,
+          okText: 'ลบถาวร',
+          danger: true,
+        });
         if (!ok) return;
         await adminApi(`/api/manage/${item.id}`, { method: 'DELETE' });
         data.items = data.items.filter((x) => x.id !== item.id);
-        data.total -= 1;
-        item.show ? (data.visible -= 1) : (data.hidden -= 1);
+        selectedIds.delete(item.id);
+        recalcGalleryStats(data);
         renderGallery(m, data);
-        toast('ลบภาพแล้ว', 'success');
+        toast('ลบภาพออกจากโฮสแล้ว ✓', 'success');
       }
     } catch (err) {
       toast(err.message, 'error', 4000);
@@ -984,11 +1382,14 @@ async function renderQueue(box) {
     renderQueue(box);
   });
   box.querySelector('[data-dlall]').addEventListener('click', () => {
-    items.forEach((it, i) => setTimeout(() => downloadBlob(it.blob, `AS-Booth_${fileStamp(new Date(it.meta.createdAt))}_${it.id.slice(-4)}.jpg`), i * 300));
+    items.forEach((it, i) => {
+      const ext = it.blob?.type === 'image/webp' ? 'webp' : 'jpg';
+      setTimeout(() => downloadBlob(it.blob, `AS-Booth_${fileStamp(new Date(it.meta.createdAt))}_${it.id.slice(-4)}.${ext}`), i * 300);
+    });
   });
 }
 
-// ═════════ Tab: ระบบ ═════════
+// ═════════ Tab: ระบบ & ความปลอดภัย ═════════
 async function tabSystem(m) {
   let storage = '';
   try {
@@ -997,14 +1398,52 @@ async function tabSystem(m) {
   } catch {
     /* ignore */
   }
+  const sec = await fetchServerSecurity();
+  const isHttps = location.protocol === 'https:';
+  const defaultLocalPin = String(S().adminPin) === DEFAULT_SETTINGS.adminPin;
+  const badge = (ok, text) =>
+    `<span class="chip px-3 py-1 text-xs font-semibold ${ok ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200' : 'bg-amber-50 text-amber-800 ring-1 ring-amber-200'}">${ok ? '✓ ' : '⚠ '}${esc(text)}</span>`;
+
   m.innerHTML = `
-    <h2 class="mb-6 text-3xl font-bold">ระบบ</h2>
+    <h2 class="mb-6 text-3xl font-bold">ระบบและความปลอดภัย</h2>
     ${section(
-      'ความปลอดภัย',
+      'สถานะความปลอดภัยโฮส (Production Security)',
       row(
-        'PIN เข้าหน้า Admin (บนเครื่องนี้)',
+        'ADMIN_PIN บนเซิร์ฟเวอร์',
+        sec.online
+          ? badge(sec.adminPinConfigured, sec.adminPinConfigured ? 'เปิดใช้งานแล้ว · บังคับใช้แทน 1234' : 'ยังไม่ได้ตั้งค่า')
+          : badge(false, 'ออฟไลน์ — ตรวจสอบไม่ได้'),
+        'ปิดรหัสเริ่มต้น 1234 อัตโนมัติบนโฮสสาธารณะ และจำกัดการลองผิดไม่เกิน 5 ครั้ง/5 นาทีต่อ IP',
+      ) +
+        row(
+          'UPLOAD_KEY ป้องกันคนนอกยิงอัปโหลด',
+          sec.online
+            ? badge(sec.uploadKeyConfigured, sec.uploadKeyConfigured ? 'เปิดใช้งานแล้ว' : 'ยังไม่ตั้ง (เปิดรับอัปโหลดสาธารณะ)')
+            : badge(false, 'ออฟไลน์'),
+          'แนะนำตั้ง Secret UPLOAD_KEY ใน Cloudflare Pages แล้วกรอกคีย์เดียวกันที่ ทั่วไป → Upload Key (มี Rate Limit 40 ภาพ/5 นาทีอยู่แล้ว)',
+        ) +
+        row(
+          'การเชื่อมต่อ & Security Headers',
+          badge(isHttps, isHttps ? 'HTTPS + CSP + Anti-Clickjacking' : 'HTTP (ทดสอบในเครื่อง)'),
+          'ปิดการฝัง iframe, บล็อก search engine index หน้าส่วนตัว, และจำกัดแหล่งสคริปต์เฉพาะโดเมนตัวเอง',
+        ) +
+        row(
+          'PIN สำรองในเครื่อง (ใช้เมื่อออฟไลน์)',
+          badge(!defaultLocalPin, defaultLocalPin ? 'ยังเป็นค่าเริ่มต้น' : 'ตั้งรหัสเฉพาะแล้ว'),
+          'ใช้เฉพาะกรณีตู้ถ่ายรูปขาดอินเทอร์เน็ต — แนะนำให้เปลี่ยนด้านล่าง',
+        ) +
+        row(
+          'เซสชันผู้ดูแลในเบราว์เซอร์นี้',
+          `<button class="btn btn-sm bg-rose-50 text-rose-700 ring-1 ring-rose-200 hover:bg-rose-100" data-lockout>${icon('lock', 'w-4 h-4')} ล้าง Session & ล็อกทันที</button>`,
+          'ล้าง ADMIN_PIN ออกจากเบราว์เซอร์ทันทีเมื่อใช้งานเสร็จบนเครื่องส่วนกลาง',
+        ),
+    )}
+    ${section(
+      'ตั้งค่า PIN สำรอง (โหมดออฟไลน์)',
+      row(
+        'PIN เข้าหน้า Admin (เฉพาะตอนออฟไลน์)',
         `<div class="flex gap-2"><input type="password" inputmode="numeric" class="input w-40" maxlength="12" data-newpin placeholder="ตัวเลข 4-12 หลัก" /><button class="btn btn-dark btn-sm h-11" data-savepin>บันทึก</button></div>`,
-        'แยกจาก ADMIN_PIN บนเซิร์ฟเวอร์ (ใช้ลบ/ซ่อนภาพ)',
+        'เมื่อออนไลน์บนโฮสที่ตั้ง ADMIN_PIN แล้ว ระบบจะใช้ ADMIN_PIN ของโฮสเป็นหลักเสมอ',
       ),
     )}
     ${section(
@@ -1025,11 +1464,23 @@ async function tabSystem(m) {
         row('โดเมน', `<span class="text-ink-600">${esc(location.origin)}</span>`),
     )}`;
 
+  m.querySelector('[data-lockout]').addEventListener('click', () => {
+    serverPin = '';
+    galleryCache = null;
+    try {
+      sessionStorage.removeItem('asbooth.serverPin');
+    } catch {
+      /* ignore */
+    }
+    toast('ล้าง Session และล็อกหน้าผู้ดูแลแล้ว', 'info');
+    closePanel();
+  });
   m.querySelector('[data-savepin]').addEventListener('click', () => {
     const v = m.querySelector('[data-newpin]').value.trim();
     if (!/^\d{4,12}$/.test(v)) return toast('PIN ต้องเป็นตัวเลข 4-12 หลัก', 'warn');
     setSetting('adminPin', v);
-    toast('เปลี่ยน PIN แล้ว ✓', 'success');
+    toast('เปลี่ยน PIN สำรองแล้ว ✓', 'success');
+    tabSystem(m);
   });
   m.querySelector('[data-export]').addEventListener('click', () => {
     const data = { ...S() };

@@ -18,6 +18,7 @@ import {
   $,
   $$,
   canvasToBlob,
+  compressCanvas,
   downloadBlob,
   esc,
   fileStamp,
@@ -483,13 +484,33 @@ async function finishCapture() {
       // คมชัดสูง: 2400x3600 (Strip 1200x3600) — เก็บรายละเอียดจากกล้องครบ ไม่ถูกย่อ
       scale: s.delivery.quality === 'standard' ? 1 : 2,
     });
-    // ไฟล์ดิจิทัล: 4x6 = 1200x1800 · Photo Strip = แถบเดี่ยว 2x6 (600x1800) ตามการตั้งค่า
-    const digital = sheet.strip && s.delivery.stripSingle !== false ? sheet.strip : sheet;
-    // ภาพปริ้นต์: กระดาษ 4x6 เสมอ (Strip วางคู่ 2 แถบ + เส้นประตัดกลาง)
+    // ไฟล์ดิจิทัล: 4x6 = 2400x3600 (หรือ 1200x1800) · Photo Strip = แถบเดี่ยว 2x6 ตามการตั้งค่า
+    const isStripSingle = !!(sheet.strip && s.delivery.stripSingle !== false);
+    const digital = isStripSingle ? sheet.strip : sheet;
+    // ภาพปริ้นต์: กระดาษ 4x6 เสมอ (Strip วางคู่ 2 แถบ + เส้นประตัดกลาง) — ใช้ในเครื่องเท่านั้น ไม่ได้อัปโหลด
     const printCanvas = makePrintCanvas(sheet, tpl, { cutLine: s.print.stripCutLine });
-    const blob = await canvasToBlob(digital, 'image/jpeg', 0.93);
-    const thumb = await canvasToBlob(scaleCanvas(digital, digital === sheet ? 400 : 300), 'image/jpeg', 0.8);
-    const printBlob = printCanvas === digital ? blob : await canvasToBlob(printCanvas, 'image/jpeg', 0.95);
+    const useWebp = s.delivery.format === 'webp';
+    const mime = useWebp ? 'image/webp' : 'image/jpeg';
+    const qMode = s.delivery.quality || 'high';
+    const compressOpts =
+      qMode === 'max'
+        ? { type: mime, startQuality: 0.92, minQuality: 0.92, targetBytes: 0 }
+        : qMode === 'standard'
+          ? { type: mime, startQuality: 0.84, minQuality: 0.74, targetBytes: (isStripSingle ? 280 : 450) * 1024 }
+          : useWebp
+            ? { type: 'image/webp', startQuality: 0.85, minQuality: 0.76, targetBytes: (isStripSingle ? 450 : 750) * 1024 }
+            : { type: 'image/jpeg', startQuality: 0.84, minQuality: 0.75, targetBytes: (isStripSingle ? 600 : 1000) * 1024 };
+    const [blob, thumb, printBlob] = await Promise.all([
+      compressCanvas(digital, compressOpts),
+      compressCanvas(scaleCanvas(digital, isStripSingle ? 260 : 360), {
+        type: 'image/webp',
+        startQuality: 0.78,
+        minQuality: 0.72,
+        targetBytes: 60 * 1024,
+      }),
+      printCanvas === digital ? Promise.resolve(null) : canvasToBlob(printCanvas, 'image/jpeg', 0.92),
+    ]);
+    const finalPrintBlob = printBlob || (blob.type === 'image/jpeg' ? blob : await canvasToBlob(printCanvas, 'image/jpeg', 0.92));
 
     state.result = {
       id: newPhotoId(createdAt),
@@ -500,7 +521,7 @@ async function finishCapture() {
       isStrip: tpl.kind === 'strip',
       createdAt: createdAt.toISOString(),
       digitalUrl: URL.createObjectURL(blob),
-      printUrl: URL.createObjectURL(printBlob),
+      printUrl: URL.createObjectURL(finalPrintBlob),
       uploadStatus: 'idle',
       prints: 0,
     };
@@ -566,7 +587,8 @@ async function startUpload() {
 function saveLocal() {
   const r = state.result;
   if (!r) return;
-  downloadBlob(r.blob, `AS-Booth_${fileStamp(new Date(r.createdAt))}.jpg`);
+  const ext = r.blob?.type === 'image/webp' ? 'webp' : 'jpg';
+  downloadBlob(r.blob, `AS-Booth_${fileStamp(new Date(r.createdAt))}.${ext}`);
 }
 
 function renderCopies() {
@@ -842,6 +864,7 @@ async function init() {
   });
   uploader.onStatus(renderStatusBar);
   onTemplatesChanged(reloadTemplates);
+  window.addEventListener('online', reloadTemplates);
 
   initAdmin({
     uploader,

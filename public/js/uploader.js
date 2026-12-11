@@ -54,9 +54,11 @@ export class Uploader {
 
   async send(entry) {
     const fd = new FormData();
+    const photoExt = entry.blob?.type === 'image/webp' ? 'webp' : 'jpg';
+    const thumbExt = entry.thumb?.type === 'image/webp' ? 'webp' : 'jpg';
     fd.append('id', entry.id);
-    fd.append('photo', entry.blob, `${entry.id}.jpg`);
-    if (entry.thumb) fd.append('thumb', entry.thumb, `${entry.id}-thumb.jpg`);
+    fd.append('photo', entry.blob, `${entry.id}.${photoExt}`);
+    if (entry.thumb) fd.append('thumb', entry.thumb, `${entry.id}-thumb.${thumbExt}`);
     fd.append('nickname', entry.meta.nickname || '');
     fd.append('show', entry.meta.show ? '1' : '0');
     fd.append('createdAt', entry.meta.createdAt);

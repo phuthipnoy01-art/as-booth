@@ -1,8 +1,34 @@
 # Cloudflare Pages: HTTP headers สำหรับไฟล์ static (ไม่มีผลกับ /api/* ที่เป็น Functions)
 /*
   X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(self), microphone=(), geolocation=()
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self' blob:; connect-src 'self' blob:; worker-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'
+
+/admin
+  X-Robots-Tag: noindex, nofollow
+
+/admin.html
+  X-Robots-Tag: noindex, nofollow
+
+/booth
+  X-Robots-Tag: noindex, nofollow
+
+/booth.html
+  X-Robots-Tag: noindex, nofollow
+
+/display
+  X-Robots-Tag: noindex, nofollow
+
+/display.html
+  X-Robots-Tag: noindex, nofollow
+
+/view
+  X-Robots-Tag: noindex, nofollow
+
+/view.html
+  X-Robots-Tag: noindex, nofollow
 
 /sw.js
   Cache-Control: no-cache
