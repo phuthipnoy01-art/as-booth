@@ -6,7 +6,7 @@ import QRCode from './vendor/qrcode.mjs';
 import { FILTERS } from './layouts.js';
 import { getSettings, onSettingsChange } from './settings.js';
 import { enabledTemplates, loadAllTemplates, onTemplatesChanged } from './templates.js';
-import { captureFromVideo, composeSheet, drawFilteredCover, makePrintCanvas, newCanvas, renderTemplatePreview, scaleCanvas, sharpenCanvas } from './compositor.js';
+import { captureFromVideo, composeSheet, drawFilteredCover, makePrintCanvas, newCanvas, renderReviewPreview, renderTemplatePreview, scaleCanvas, sharpenCanvas } from './compositor.js';
 import * as audio from './audio.js';
 import * as camera from './camera.js';
 import { printImage } from './print.js';
@@ -42,6 +42,10 @@ const state = {
   nickname: '',
   show: true,
   shots: [],
+  picked: [], // ลำดับ index ของ state.shots ที่วางลงแต่ละช่องของกรอบ
+  swapFrom: null, // สำหรับแตะ 2 รูปเพื่อสลับตำแหน่ง
+  retakesUsed: 0,
+  retakeTarget: null, // null = ถ่ายครบชุด, number = กำลังถ่ายซ้ำเฉพาะช็อตนั้น
   shotIndex: 0,
   capturing: false,
   abortCapture: false,
@@ -62,7 +66,7 @@ let lastCameraKey = JSON.stringify(getSettings().camera);
 const previewCache = new Map();
 
 // ═════════ Screens ═════════
-const SCREENS = ['attract', 'checkin', 'select', 'capture', 'result'];
+const SCREENS = ['attract', 'checkin', 'select', 'capture', 'review', 'result'];
 const VIDEO_FOR = { attract: '#attractVideo, #attractLens', select: '#selectVideo', capture: '#captureVideo' };
 
 function go(name) {
@@ -82,7 +86,7 @@ function go(name) {
   if (prev === 'select') stopSwatches();
   attachVideoFor(name);
   renderSteps();
-  ({ attract: enterAttract, checkin: enterCheckin, select: enterSelect, result: enterResult })[name]?.();
+  ({ attract: enterAttract, checkin: enterCheckin, select: enterSelect, review: enterReview, result: enterResult })[name]?.();
 }
 
 function attachVideoFor(name) {
@@ -96,10 +100,12 @@ function applyMirror() {
 }
 
 function renderSteps() {
+  const s = S();
   const steps = [
-    ...(S().checkin.enabled ? [['checkin', 'ข้อมูล']] : []),
+    ...(s.checkin.enabled ? [['checkin', 'ข้อมูล']] : []),
     ['select', 'เลือกกรอบ'],
     ['capture', 'ถ่ายรูป'],
+    ...(s.capture.reviewBeforeFinish !== false ? [['review', 'เลือกรูป']] : []),
     ['result', 'รับรูป'],
   ];
   $$('nav.steps').forEach((nav) => {
@@ -211,6 +217,10 @@ async function startSession() {
   state.nickname = '';
   state.show = s.checkin.defaultShow;
   state.shots = [];
+  state.picked = [];
+  state.swapFrom = null;
+  state.retakesUsed = 0;
+  state.retakeTarget = null;
   state.filter = FILTERS.find((f) => f.id === s.defaultFilter) || FILTERS[0];
   const list = enabledTemplates(state.templates);
   state.template = list.find((t) => t.id === s.templates.defaultId) || list[0];
@@ -394,8 +404,22 @@ function enterSelect() {
 }
 
 // ═════════ 4) Capture ═════════
+function targetSlotForShot(shotIdx) {
+  const tpl = state.template;
+  const pickedSlot = state.picked.indexOf(shotIdx);
+  if (pickedSlot >= 0 && tpl.slots[pickedSlot]) return tpl.slots[pickedSlot];
+  return tpl.slots[Math.min(shotIdx, tpl.slots.length - 1)] || tpl.slots[0];
+}
+
+function plannedShotCount() {
+  const tpl = state.template;
+  const s = S().capture;
+  const extra = s.reviewBeforeFinish !== false ? Math.max(0, Math.min(2, Number(s.extraShots) || 0)) : 0;
+  return tpl.slots.length + extra;
+}
+
 function layoutStage() {
-  const slot = state.template.slots[Math.min(state.shotIndex, state.template.slots.length - 1)];
+  const slot = targetSlotForShot(state.shotIndex);
   const area = $('#captureArea').getBoundingClientRect();
   const aspect = slot.w / slot.h;
   let w = area.width;
@@ -410,16 +434,17 @@ function layoutStage() {
 }
 
 function renderShotList() {
-  const tpl = state.template;
-  $('#shotList').innerHTML = tpl.slots
-    .map((s, i) => {
-      const done = state.shots[i];
-      const current = i === state.shotIndex && !done && state.capturing;
-      return `<div class="relative w-full shrink-0 overflow-hidden rounded-2xl ${current ? 'ring-2 ring-white shadow-[0_0_24px_rgba(255,255,255,.28)]' : 'ring-1 ring-white/15'} bg-white/[0.06]" style="aspect-ratio:${s.w}/${s.h}">
-        ${done ? `<img src="${done.__thumb}" class="h-full w-full object-cover animate-pop-in" alt="">` : `<div class="grid h-full place-items-center text-3xl font-bold text-white/30">${i + 1}</div>`}
+  const total = Math.max(state.shots.length, plannedShotCount());
+  $('#shotList').innerHTML = Array.from({ length: total }, (_, i) => {
+    const slot = targetSlotForShot(i);
+    const done = state.shots[i];
+    const isRetakingThis = state.retakeTarget === i && state.capturing;
+    const current = isRetakingThis || (state.retakeTarget === null && i === state.shotIndex && !done && state.capturing);
+    return `<div class="relative w-full shrink-0 overflow-hidden rounded-2xl ${current ? 'ring-2 ring-white shadow-[0_0_24px_rgba(255,255,255,.35)]' : 'ring-1 ring-white/15'} bg-white/[0.06]" style="aspect-ratio:${slot.w}/${slot.h}">
+        ${done ? `<img src="${done.__thumb}" class="h-full w-full object-cover ${isRetakingThis ? 'opacity-40' : 'animate-pop-in'}" alt="">` : `<div class="grid h-full place-items-center text-3xl font-bold text-white/30">${i + 1}</div>`}
+        ${isRetakingThis ? `<span class="absolute inset-0 grid place-items-center bg-black/35 text-sm font-bold text-white">ถ่ายซ้ำ</span>` : ''}
       </div>`;
-    })
-    .join('');
+  }).join('');
 }
 
 function showCount(text, animate = true) {
@@ -442,7 +467,9 @@ async function flashAndCapture(slot) {
   }
   audio.shutter();
   const video = $('#captureVideo');
-  const shot = captureFromVideo(video, slot.w / slot.h, s.camera.mirrorOutput);
+  // ถ้าเปิดโหมดตรวจและเลือกรูป → เก็บเต็มเฟรมกล้อง เพื่อให้สลับข้ามช่องต่างสัดส่วนได้โดยไม่โดนตัดขอบ
+  const aspect = s.capture.reviewBeforeFinish !== false ? 0 : slot.w / slot.h;
+  const shot = captureFromVideo(video, aspect, s.camera.mirrorOutput);
   if (s.capture.flash) {
     flash.style.opacity = '';
     void flash.offsetWidth;
@@ -451,20 +478,35 @@ async function flashAndCapture(slot) {
   return shot;
 }
 
+function makeShotThumb(shot, slot) {
+  const aspect = slot ? slot.w / slot.h : shot.width / shot.height;
+  const tw = 320;
+  const th = Math.max(120, Math.round(tw / aspect));
+  const thumbCv = newCanvas(tw, th);
+  drawFilteredCover(thumbCv.getContext('2d'), shot, 0, 0, thumbCv.width, thumbCv.height, state.filter);
+  return thumbCv.toDataURL('image/jpeg', 0.78);
+}
+
 async function runCapture() {
   const tpl = state.template;
+  const totalShots = plannedShotCount();
   state.shots = [];
+  state.picked = [];
+  state.swapFrom = null;
+  state.retakesUsed = 0;
+  state.retakeTarget = null;
   state.shotIndex = 0;
   state.capturing = true;
   state.abortCapture = false;
   applyFilterToVideos();
   try {
-    for (let i = 0; i < tpl.slots.length; i++) {
+    for (let i = 0; i < totalShots; i++) {
       state.shotIndex = i;
+      const slot = targetSlotForShot(i);
       layoutStage();
       renderShotList();
-      $('#shotBadge').textContent = `ภาพที่ ${i + 1}/${tpl.slots.length}`;
-      $('#getReady').textContent = i === 0 ? 'เตรียมตัว… มองที่กล้องเลย!' : 'เปลี่ยนท่าได้เลย! 🎉';
+      $('#shotBadge').textContent = `ภาพที่ ${i + 1}/${totalShots}`;
+      $('#getReady').textContent = i === 0 ? 'เตรียมตัว… มองที่กล้องเลย!' : i >= tpl.slots.length ? 'ช็อตสำรอง! ลองท่าใหม่ได้เลย ✨' : 'เปลี่ยนท่าได้เลย! 🎉';
       showCount('', false);
       audio.speakReady(i);
       await sleep(i === 0 ? 1250 : 850);
@@ -485,17 +527,21 @@ async function runCapture() {
 
       const video = $('#captureVideo');
       if (!video.videoWidth) throw new Error('ไม่มีภาพจากกล้อง');
-      const shot = await flashAndCapture(tpl.slots[i]);
-      if (S().capture.sharpen !== false) sharpenCanvas(shot, 0.22); // เว็บแคมมักภาพนุ่ม → เพิ่มความคมเล็กน้อย
-      const thumbCv = newCanvas(240, Math.round((240 * shot.height) / shot.width));
-      drawFilteredCover(thumbCv.getContext('2d'), shot, 0, 0, thumbCv.width, thumbCv.height, state.filter);
-      shot.__thumb = thumbCv.toDataURL('image/jpeg', 0.72);
+      const shot = await flashAndCapture(slot);
+      if (S().capture.sharpen !== false) sharpenCanvas(shot, 0.22);
+      shot.__thumb = makeShotThumb(shot, slot);
       state.shots.push(shot);
       renderShotList();
       await sleep(Math.max(300, S().capture.betweenShots * 1000));
       if (state.abortCapture) return;
     }
-    await finishCapture();
+    state.picked = tpl.slots.map((_, i) => i);
+    if (S().capture.reviewBeforeFinish !== false) {
+      audio.chime();
+      go('review');
+    } else {
+      await finishCapture(state.shots.slice(0, tpl.slots.length));
+    }
   } catch (err) {
     console.error(err);
     toast(`ถ่ายภาพไม่สำเร็จ: ${err.message}`, 'error', 4000);
@@ -506,20 +552,227 @@ async function runCapture() {
   }
 }
 
-function cancelCapture() {
-  state.abortCapture = true;
-  state.capturing = false;
-  audio.stopSpeech();
-  go('select');
+/** ถ่ายซ้ำเฉพาะช็อตเดียว (ไม่เสียภาพช็อตอื่นที่ถ่ายดีอยู่แล้ว) */
+async function runSingleRetake(shotIdx) {
+  const max = Number(S().capture.maxRetakes) || 0;
+  if (max > 0 && state.retakesUsed >= max) {
+    toast(`ถ่ายซ้ำครบ ${max} ครั้งแล้ว`, 'warn');
+    return;
+  }
+  state.retakeTarget = shotIdx;
+  state.shotIndex = shotIdx;
+  state.capturing = true;
+  state.abortCapture = false;
+  go('capture');
+  applyFilterToVideos();
+  try {
+    const slot = targetSlotForShot(shotIdx);
+    layoutStage();
+    renderShotList();
+    $('#shotBadge').textContent = `ถ่ายซ้ำ ช็อตที่ ${shotIdx + 1}`;
+    $('#getReady').textContent = `เตรียมถ่ายซ้ำช็อตที่ ${shotIdx + 1} · มองกล้องเลย!`;
+    showCount('', false);
+    audio.speak('เตรียมถ่ายซ้ำนะ มองกล้องเลย!', { rate: 1.08 });
+    await sleep(1100);
+    if (state.abortCapture) return;
+
+    for (let n = S().capture.countdown; n >= 1; n--) {
+      showCount(String(n));
+      audio.beep(n === 1);
+      audio.speakCount(n);
+      await sleep(1000);
+      if (state.abortCapture) return;
+    }
+    showCount('', false);
+    $('#getReady').textContent = 'ยิ้ม! 😁';
+    audio.speakSmile(shotIdx);
+    await sleep(220);
+    if (state.abortCapture) return;
+
+    const video = $('#captureVideo');
+    if (!video.videoWidth) throw new Error('ไม่มีภาพจากกล้อง');
+    const shot = await flashAndCapture(slot);
+    if (S().capture.sharpen !== false) sharpenCanvas(shot, 0.22);
+    shot.__thumb = makeShotThumb(shot, slot);
+    state.shots[shotIdx] = shot;
+    state.retakesUsed += 1;
+    renderShotList();
+    await sleep(450);
+    if (state.abortCapture) return;
+    audio.chime();
+    state.retakeTarget = null;
+    go('review');
+  } catch (err) {
+    console.error(err);
+    toast(`ถ่ายซ้ำไม่สำเร็จ: ${err.message}`, 'error', 4000);
+    state.retakeTarget = null;
+    go('review');
+  } finally {
+    state.capturing = false;
+    state.retakeTarget = null;
+    showCount('', false);
+  }
 }
 
-async function finishCapture() {
+function cancelCapture() {
+  const wasSingleRetake = state.retakeTarget !== null;
+  state.abortCapture = true;
+  state.capturing = false;
+  state.retakeTarget = null;
+  audio.stopSpeech();
+  go(wasSingleRetake ? 'review' : 'select');
+}
+
+// ═════════ 4.5) Review / Shot Picker & Single Retake ═════════
+let reviewPreviewToken = 0;
+
+function enterReview() {
+  if (!state.shots.length || !state.template) return go('select');
+  state.swapFrom = null;
+  renderReview();
+}
+
+async function updateReviewPreview() {
+  const token = ++reviewPreviewToken;
+  const tpl = state.template;
+  const s = S();
+  const chosen = tpl.slots.map((_, i) => {
+    const idx = state.picked[i];
+    return idx != null ? state.shots[idx] : null;
+  });
+  try {
+    const cv = await renderReviewPreview(
+      tpl,
+      chosen,
+      { filter: state.filter, filterCss: state.filter.css, drawText: s.templates.drawText, eventName: s.eventName, brandName: s.brandName, date: new Date() },
+      0.55,
+    );
+    if (token !== reviewPreviewToken) return;
+    $('#reviewPreviewImg').src = cv.toDataURL('image/jpeg', 0.86);
+  } catch (err) {
+    console.warn('review preview failed', err);
+  }
+}
+
+function renderReview() {
+  const tpl = state.template;
+  const need = tpl.slots.length;
+  const hasExtra = state.shots.length > need;
+  const maxRetakes = Number(S().capture.maxRetakes) || 0;
+  const retakesLeft = maxRetakes > 0 ? Math.max(0, maxRetakes - state.retakesUsed) : Infinity;
+  const canRetake = retakesLeft > 0;
+  const filledCount = state.picked.filter((x) => x != null).length;
+
+  $('#reviewQuota').innerHTML =
+    maxRetakes > 0
+      ? `${icon('refresh', 'w-4 h-4 text-rose-500')} ถ่ายซ้ำได้อีก <b class="tabular-nums text-ink-950">${retakesLeft}</b>/${maxRetakes} ครั้ง`
+      : `${icon('refresh', 'w-4 h-4 text-rose-500')} ถ่ายซ้ำได้ไม่จำกัด`;
+
+  $('#reviewTitle').textContent = hasExtra ? `เลือกภาพที่ชอบ ${need} ภาพ (เลือกแล้ว ${filledCount}/${need})` : 'ตรวจสอบภาพแต่ละช็อต';
+  $('#reviewHint').textContent = hasExtra
+    ? 'แตะที่รูปเพื่อเลือกเข้ากรอบตามลำดับ หรือกด "ถ่ายซ้ำ" เฉพาะรูปที่ต้องการเปลี่ยน'
+    : state.swapFrom !== null
+      ? `กำลังสลับตำแหน่งรูปที่ ${state.swapFrom + 1} — แตะอีกรูปที่ต้องการสลับ`
+      : 'กด "ถ่ายซ้ำ" เฉพาะรูปที่หลุด หรือแตะ 2 รูปเพื่อสลับตำแหน่งในกรอบ';
+
+  $('#btnReviewClear').hidden = !hasExtra || filledCount === 0;
+
+  $('#reviewGrid').innerHTML = state.shots
+    .map((shot, idx) => {
+      const slotPos = state.picked.indexOf(idx);
+      const isPicked = slotPos >= 0;
+      const isSwap = state.swapFrom === idx;
+      const slot = targetSlotForShot(idx);
+      return `
+      <div class="flex flex-col overflow-hidden rounded-2xl bg-white p-2.5 transition duration-200 ${
+        isSwap
+          ? 'ring-2 ring-rose-500 shadow-[0_14px_30px_-10px_rgba(244,63,94,0.3)]'
+          : isPicked
+            ? 'ring-2 ring-ink-900 shadow-[0_12px_28px_-14px_rgba(15,23,42,0.22)]'
+            : 'opacity-75 ring-1 ring-black/[0.08] hover:opacity-100'
+      }">
+        <button type="button" data-pick="${idx}" class="group relative w-full overflow-hidden rounded-xl bg-ink-100 text-left focus:outline-none" style="aspect-ratio:${slot.w}/${slot.h}">
+          <img src="${shot.__thumb}" class="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" alt="ช็อตที่ ${idx + 1}" />
+          <span class="chip absolute left-2 top-2 px-2.5 py-0.5 text-xs font-bold shadow-sm ${
+            isSwap
+              ? 'bg-rose-500 text-white'
+              : isPicked
+                ? 'bg-ink-900 text-white'
+                : 'bg-white/90 text-ink-700 ring-1 ring-black/[0.08]'
+          }">${isSwap ? `สลับ ช่อง ${slotPos + 1}` : isPicked ? `ช่อง ${slotPos + 1}` : `ช็อต ${idx + 1}`}</span>
+        </button>
+        <div class="mt-2.5 flex items-center justify-between gap-2">
+          <span class="text-xs font-semibold text-ink-500">ช็อตที่ ${idx + 1}</span>
+          <button type="button" data-retake-one="${idx}" ${canRetake ? '' : 'disabled'} class="btn btn-secondary h-9 rounded-full px-3.5 text-xs font-semibold">
+            ${icon('refresh', 'w-3.5 h-3.5 text-rose-500')} ถ่ายซ้ำ
+          </button>
+        </div>
+      </div>`;
+    })
+    .join('');
+
+  const ready = filledCount === need;
+  $('#btnConfirmReview').disabled = !ready;
+  $('#reviewSummary').innerHTML = ready
+    ? `${icon('check', 'w-4 h-4 text-emerald-600')} เลือกครบ <b>${need}/${need}</b> ช่องแล้ว พร้อมสร้างภาพ!`
+    : `กรุณาแตะเลือกอีก <b>${need - filledCount}</b> ภาพเพื่อให้ครบกรอบ`;
+
+  updateReviewPreview();
+}
+
+function handlePickShot(idx) {
+  const tpl = state.template;
+  const need = tpl.slots.length;
+  const hasExtra = state.shots.length > need;
+  audio.tap();
+
+  if (hasExtra) {
+    const pos = state.picked.indexOf(idx);
+    if (pos >= 0) {
+      state.picked[pos] = null;
+    } else {
+      const empty = state.picked.indexOf(null);
+      if (empty >= 0) {
+        state.picked[empty] = idx;
+      } else {
+        toast('เลือกครบทุกช่องแล้ว — แตะรูปที่เลือกไว้เพื่อนำออกก่อน', 'info', 2200);
+        return;
+      }
+    }
+  } else {
+    // โหมดจำนวนช็อตพอดีช่อง: แตะ 2 รูปเพื่อสลับตำแหน่งกันในกรอบ
+    if (need <= 1) return;
+    if (state.swapFrom === null) {
+      state.swapFrom = idx;
+    } else if (state.swapFrom === idx) {
+      state.swapFrom = null;
+    } else {
+      const pA = state.picked.indexOf(state.swapFrom);
+      const pB = state.picked.indexOf(idx);
+      if (pA >= 0 && pB >= 0) {
+        [state.picked[pA], state.picked[pB]] = [state.picked[pB], state.picked[pA]];
+      }
+      state.swapFrom = null;
+    }
+  }
+  renderReview();
+}
+
+async function confirmReview() {
+  const tpl = state.template;
+  if (state.picked.filter((x) => x != null).length !== tpl.slots.length) return;
+  audio.tap();
+  const ordered = state.picked.map((idx) => state.shots[idx]);
+  await finishCapture(ordered);
+}
+
+async function finishCapture(orderedShots = state.shots) {
   $('#processing').hidden = false;
   try {
     const s = S();
     const tpl = state.template;
     const createdAt = new Date();
-    const sheet = await composeSheet(tpl, state.shots, {
+    const sheet = await composeSheet(tpl, orderedShots, {
       filter: state.filter,
       filterCss: state.filter.css,
       drawText: s.templates.drawText,
@@ -760,8 +1013,12 @@ async function retake() {
 function resetToAttract() {
   cancelAutoPrint();
   state.abortCapture = true;
+  state.retakeTarget = null;
+  audio.stopSpeech();
   releaseResult();
   state.shots = [];
+  state.picked = [];
+  state.swapFrom = null;
   state.nickname = '';
   $('#idleWarn').hidden = true;
   go('attract');
@@ -863,6 +1120,31 @@ function bindEvents() {
   $('#btnCancelCapture').addEventListener('click', cancelCapture);
   window.addEventListener('resize', () => {
     if (state.screen === 'capture') layoutStage();
+  });
+
+  // Review / Shot Picker & Single Retake
+  $('#btnReviewRestart').addEventListener('click', () => {
+    audio.tap();
+    go('capture');
+    runCapture();
+  });
+  $('#btnReviewClear').addEventListener('click', () => {
+    audio.tap();
+    state.picked = state.template.slots.map(() => null);
+    state.swapFrom = null;
+    renderReview();
+  });
+  $('#btnConfirmReview').addEventListener('click', confirmReview);
+  $('#reviewGrid').addEventListener('click', (e) => {
+    const rBtn = e.target.closest('[data-retake-one]');
+    if (rBtn) {
+      audio.unlockAudio();
+      audio.tap();
+      runSingleRetake(Number(rBtn.dataset.retakeOne));
+      return;
+    }
+    const pBtn = e.target.closest('[data-pick]');
+    if (pBtn) handlePickShot(Number(pBtn.dataset.pick));
   });
 
   // Result

@@ -180,6 +180,42 @@
       </div>
     </section>
 
+    <!-- ═════════ 4.5) ตรวจและเลือกรูป / ถ่ายซ้ำเฉพาะช็อต (Shot Picker & Single Retake) ═════════ -->
+    <section id="screen-review" class="screen bg-aurora" hidden>
+      <header class="flex items-center justify-between gap-4 px-8 py-4">
+        <button id="btnReviewRestart" class="btn btn-secondary btn-md rounded-full"><i data-icon="refresh" class="h-5 w-5"></i> ถ่ายใหม่ทั้งหมด</button>
+        <nav class="steps" data-current="review"></nav>
+        <div id="reviewQuota" class="chip bg-white/90 px-4 py-2 text-sm font-semibold text-ink-700 shadow-sm ring-1 ring-black/[0.06] backdrop-blur-xl"></div>
+      </header>
+
+      <main class="grid min-h-0 flex-1 grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)] gap-7 px-8 pb-2 portrait:grid-cols-1 portrait:grid-rows-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+        <!-- พรีวิวกรอบจริงแบบเรียลไทม์ -->
+        <div class="flex min-h-0 flex-col items-center justify-center p-2">
+          <div class="photo-mount flex max-h-full max-w-full items-center justify-center">
+            <img id="reviewPreviewImg" alt="พรีวิวกรอบภาพ" class="block max-h-[calc(100vh-14.5rem)] w-auto max-w-full rounded-[0.85rem] object-contain portrait:max-h-[32vh]" />
+          </div>
+          <p class="mt-3 text-xs font-medium text-ink-400">พรีวิวกรอบจริง · อัปเดตอัตโนมัติเมื่อเลือกหรือถ่ายซ้ำ</p>
+        </div>
+
+        <!-- ตารางช็อตที่ถ่ายแล้ว + ปุ่มถ่ายซ้ำเฉพาะช็อต -->
+        <div class="flex min-h-0 flex-col">
+          <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 id="reviewTitle" class="text-xl font-extrabold tracking-tight text-ink-950 sm:text-2xl">ตรวจสอบภาพแต่ละช็อต</h2>
+              <p id="reviewHint" class="text-sm text-ink-500">แตะปุ่ม "ถ่ายซ้ำ" เฉพาะรูปที่ไม่ถูกใจ หรือแตะ 2 รูปเพื่อสลับตำแหน่ง</p>
+            </div>
+            <button type="button" id="btnReviewClear" class="btn btn-secondary btn-sm rounded-full" hidden><i data-icon="x" class="h-4 w-4"></i> ล้างการเลือก</button>
+          </div>
+          <div id="reviewGrid" class="scrollbar-thin grid min-h-0 flex-1 grid-cols-2 content-start gap-4 overflow-y-auto p-1 pb-3 sm:grid-cols-3"></div>
+        </div>
+      </main>
+
+      <footer class="flex items-center justify-between gap-4 px-8 py-5">
+        <div id="reviewSummary" class="chip bg-white/90 px-5 py-2.5 text-sm text-ink-600 shadow-sm ring-1 ring-black/[0.06] backdrop-blur-xl sm:text-base"></div>
+        <button id="btnConfirmReview" class="btn btn-primary btn-lg min-w-[20rem] rounded-full">ยืนยันและสร้างภาพ <i data-icon="right" class="h-7 w-7"></i></button>
+      </footer>
+    </section>
+
     <!-- ═════════ 5) ผลลัพธ์ ปริ้นต์ และรับไฟล์ ═════════ -->
     <section id="screen-result" class="screen bg-aurora" hidden>
       <header class="flex items-center justify-center gap-4 px-8 py-4">

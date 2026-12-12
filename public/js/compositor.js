@@ -112,10 +112,13 @@ export function captureFromVideo(video, aspect, mirror = false) {
   const vw = video.videoWidth;
   const vh = video.videoHeight;
   let cw = vw;
-  let ch = vw / aspect;
-  if (ch > vh) {
-    ch = vh;
-    cw = vh * aspect;
+  let ch = vh;
+  if (aspect && aspect > 0) {
+    ch = vw / aspect;
+    if (ch > vh) {
+      ch = vh;
+      cw = vh * aspect;
+    }
   }
   const c = newCanvas(cw, ch);
   const ctx = c.getContext('2d');
@@ -184,7 +187,7 @@ function drawTexts(ctx, tpl, { eventName, brandName, date }) {
  * opts.scale = 2 → แคนวาสจริงใหญ่ 2 เท่า (2400x3600) ภาพจากกล้อง/กรอบ/ตัวอักษรคมชัดขึ้น
  */
 async function renderUnit(tpl, shots, opts) {
-  const k = Math.max(1, Number(opts.scale) || 1);
+  const k = Math.max(0.25, Number(opts.scale) || 1);
   const c = newCanvas(tpl.width * k, tpl.height * k);
   const ctx = c.getContext('2d');
   ctx.scale(k, k); // วาดทุกอย่างด้วยพิกัดเทมเพลตเดิม
@@ -354,6 +357,13 @@ export function makePlaceholder(w, h, index) {
   ctx.textBaseline = 'middle';
   ctx.fillText(String(index + 1), w * 0.12 + s * 0.06, h * 0.1 + s * 0.06);
   return c;
+}
+
+/** พรีวิวกรอบจริงแบบเรียลไทม์สำหรับหน้า Shot Picker / Single Retake (วาดไว ~20ms) */
+export async function renderReviewPreview(tpl, shots, opts = {}, scale = 0.55) {
+  await ensureFonts();
+  const filled = tpl.slots.map((s, i) => shots[i] || makePlaceholder(s.w, s.h, i));
+  return renderUnit(tpl, filled, { ...opts, scale });
 }
 
 /** ภาพตัวอย่างเทมเพลต (ใช้ในการ์ดเลือกกรอบ / หน้า Admin) */

@@ -21,6 +21,9 @@ export const DEFAULT_SETTINGS = Object.freeze({
   capture: {
     countdown: 3,
     betweenShots: 1.2,
+    reviewBeforeFinish: true, // เปิดหน้าตรวจและเลือกรูปก่อนประกอบกรอบ (ถ่ายซ้ำเฉพาะช็อต / เลือกรูปที่ชอบ)
+    extraShots: 0, // ถ่ายเผื่อให้เลือกเพิ่ม (0 = พอดีจำนวนช่อง, 1–2 = ถ่ายเผื่อแล้วจิ้มเลือก)
+    maxRetakes: 3, // จำนวนครั้งที่ถ่ายซ้ำรายช็อตได้ต่อรอบ (0 = ไม่จำกัด)
     sound: true,
     voice: true, // เสียงพากย์นับถอยหลังภาษาไทย ("เตรียมตัว… สาม สอง หนึ่ง ยิ้ม!")
     voiceStyle: 'fun', // 'fun' | 'polite' | 'short'
