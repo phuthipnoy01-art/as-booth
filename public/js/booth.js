@@ -177,7 +177,8 @@ function renderStatusBar() {
       ? pill('camera', state.camera.demo ? 'กล้องจำลอง' : 'กล้องพร้อม', state.camera.demo ? 'amber' : 'green')
       : pill('camera', 'กล้องไม่พร้อม', 'red'),
   );
-  parts.push(pill('printer', `${s.print.paper === 'a4' ? 'A4 (2 รูป)' : '4x6'}${s.print.autoPrint ? ' · อัตโนมัติ' : ''}`));
+  const paperLabel = s.print.paper === 'a4' ? 'A4 (2 รูป)' : s.print.paper === '4x6-a4' ? '4x6 (ไดรเวอร์ A4)' : '4x6';
+  parts.push(pill('printer', `${paperLabel}${s.print.autoPrint ? ' · อัตโนมัติ' : ''}`));
   $('#statusBar').innerHTML = parts.join('');
 }
 

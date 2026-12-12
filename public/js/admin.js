@@ -1004,11 +1004,19 @@ function tabPrint(m) {
       <div>
         ${section(
           'กระดาษ & ตำแหน่ง',
-          row('โหมดกระดาษ', sel('print.paper', [['4x6', '4x6 นิ้ว (มีขอบปลอดภัย)'], ['a4', 'A4 (วาง 2 รูป 4x6 พร้อมเส้นตัด)']])) +
+          row(
+            'โหมดกระดาษ',
+            sel('print.paper', [
+              ['4x6', '4x6 นิ้ว (ไดรเวอร์ตั้ง 4x6)'],
+              ['4x6-a4', '4x6 ป้อนกลาง บนไดรเวอร์ A4 (แก้ภาพตกครึ่งล่าง)'],
+              ['a4', 'A4 เต็มแผ่น (วาง 2 รูป 4x6 พร้อมเส้นตัด)'],
+            ]),
+            'ถ้าสั่งพิมพ์แล้วหัวกระดาษว่างครึ่งแผ่น/ภาพตกขอบล่าง (ไดรเวอร์ยังเป็น A4) ให้เลือก "4x6 ป้อนกลาง บนไดรเวอร์ A4" หรือเปลี่ยน Paper size ในเครื่องพิมพ์เป็น 4x6',
+          ) +
             row('Safe Margin', range('print.marginMm', 0, 10, 0.5, 'mm'), 'ขอบขาวรอบภาพ (เริ่มต้น 4 mm) กันโลโก้ริมกรอบถูกตัด') +
             row('Print Scale', range('print.scale', 85, 100, 1, '%')) +
-            row('Offset X', range('print.offsetXmm', -5, 5, 0.5, 'mm'), 'ค่าบวก = เลื่อนไปทางขวา') +
-            row('Offset Y', range('print.offsetYmm', -5, 5, 0.5, 'mm'), 'ค่าบวก = เลื่อนลง') +
+            row('Offset X', range('print.offsetXmm', -15, 15, 0.5, 'mm'), 'ค่าบวก = เลื่อนไปทางขวา') +
+            row('Offset Y', range('print.offsetYmm', -15, 15, 0.5, 'mm'), 'ค่าบวก = เลื่อนลง') +
             row('เส้นประตัดกลาง (Photo Strip 2x6)', sw('print.stripCutLine'), 'แสดงเฉพาะตอนปริ้นต์ ไม่อยู่ในไฟล์ดิจิทัล'),
         )}
         ${section(
@@ -1022,10 +1030,9 @@ function tabPrint(m) {
           <button class="btn btn-dark btn-md" data-test>${icon('printer', 'w-5 h-5')} Test Print กรอบเส้นขอบ</button>
           <button class="btn btn-secondary btn-md" data-sample>${icon('image', 'w-5 h-5')} ปริ้นต์ภาพตัวอย่าง</button>
         </div>
-        <div class="mt-6 rounded-2xl bg-amber-50 p-5 text-sm text-amber-900 ring-1 ring-amber-200">
-          <b>เคล็ดลับ:</b> ปริ้นต์ครั้งแรกให้เปิด Chrome แบบปกติ (ไม่ใส่ --kiosk-printing) แล้วตั้งค่าในหน้าต่างพิมพ์:
-          เครื่องพิมพ์ <b>EPSON L3250</b> · ขนาดกระดาษ <b>4x6 in (102x152 mm)</b> · ระยะขอบ <b>ไม่มี (None)</b> · สเกล <b>ค่าเริ่มต้น (100)</b> · เปิด <b>กราฟิกพื้นหลัง</b> · ปิด <b>ส่วนหัวและท้ายกระดาษ</b>
-          — Chrome จะจำค่านี้และใช้ต่อในโหมด --kiosk-printing
+        <div class="mt-6 space-y-2 rounded-2xl bg-amber-50 p-5 text-sm text-amber-900 ring-1 ring-amber-200">
+          <p><b>เคล็ดลับตั้งค่า Chrome ครั้งแรก:</b> ในหน้าต่างพิมพ์ตั้ง ระยะขอบ <b>ไม่มี (None)</b> · สเกล <b>ค่าเริ่มต้น (100)</b> · เปิด <b>กราฟิกพื้นหลัง</b> · ปิด <b>ส่วนหัวและท้ายกระดาษ (Headers and footers)</b></p>
+          <p><b>ถ้าพิมพ์กระดาษ 4×6 แล้วด้านบนว่างครึ่งแผ่น / ด้านล่างขาด:</b> เกิดจากไดรเวอร์เครื่องพิมพ์หรือ Chrome ยังตั้งกระดาษเป็น <b>A4</b> — แก้ได้ 2 วิธี: (1) เปลี่ยน Paper size เป็น <b>4×6 in (10×15 cm)</b> ทั้งใน Chrome และ Printer Preferences หรือ (2) เปลี่ยนโหมดกระดาษด้านบนเป็น <b>"4x6 ป้อนกลาง บนไดรเวอร์ A4"</b> เพื่อพิมพ์ได้ทันทีโดยไม่ต้องสลับไดรเวอร์</p>
         </div>
       </div>
       <div>
@@ -1055,12 +1062,15 @@ function tabPrint(m) {
 
 function renderPrintPreview(box, info) {
   const p = S().print;
-  const a4 = p.paper === 'a4';
-  const paper = a4 ? { w: 210, h: 297 } : { w: 101.6, h: 152.4 };
-  const k = a4 ? 1.25 : 2.3; // px ต่อ mm
-  const cells = a4
-    ? [{ x: 3.4, y: 12, w: 101.6, h: 152.4 }, { x: 105, y: 12, w: 101.6, h: 152.4 }]
-    : [{ x: 0, y: 0, w: 101.6, h: 152.4 }];
+  const isA4Sheet = p.paper === 'a4' || p.paper === '4x6-a4';
+  const paper = isA4Sheet ? { w: 210, h: 297 } : { w: 101.6, h: 152.4 };
+  const k = isA4Sheet ? 1.25 : 2.3; // px ต่อ mm
+  const cells =
+    p.paper === 'a4'
+      ? [{ x: 3.4, y: 12, w: 101.6, h: 152.4 }, { x: 105, y: 12, w: 101.6, h: 152.4 }]
+      : p.paper === '4x6-a4'
+        ? [{ x: (210 - 101.6) / 2, y: 0, w: 101.6, h: 152.4 }]
+        : [{ x: 0, y: 0, w: 101.6, h: 152.4 }];
   const o = { marginMm: p.marginMm, scale: p.scale };
   const html = cells
     .map((cell) => {
@@ -1068,14 +1078,15 @@ function renderPrintPreview(box, info) {
       const cx = cell.x + cell.w / 2 + p.offsetXmm;
       const cy = cell.y + cell.h / 2 + p.offsetYmm;
       return `
-        <div class="absolute ${a4 ? 'border border-dashed border-ink-400' : ''}" style="left:${cell.x * k}px;top:${cell.y * k}px;width:${cell.w * k}px;height:${cell.h * k}px"></div>
+        <div class="absolute ${isA4Sheet ? 'border border-dashed border-ink-400 bg-pink-50/40' : ''}" style="left:${cell.x * k}px;top:${cell.y * k}px;width:${cell.w * k}px;height:${cell.h * k}px"></div>
         <div class="absolute border border-dashed border-purple-400" style="left:${(cell.x + p.marginMm) * k}px;top:${(cell.y + p.marginMm) * k}px;width:${(cell.w - p.marginMm * 2) * k}px;height:${(cell.h - p.marginMm * 2) * k}px"></div>
         <div class="absolute rounded-sm bg-gradient-to-br from-pink-300 to-purple-400 shadow" style="left:${(cx - box2.w / 2) * k}px;top:${(cy - box2.h / 2) * k}px;width:${box2.w * k}px;height:${box2.h * k}px"></div>`;
     })
     .join('');
   box.innerHTML = `<div class="relative bg-white shadow-lg" style="width:${paper.w * k}px;height:${paper.h * k}px">${html}</div>`;
   const b = imageBoxMm(cells[0], o);
-  info.textContent = `ขนาดภาพที่พิมพ์ ≈ ${b.w.toFixed(1)} x ${b.h.toFixed(1)} mm · ขอบซ้าย/ขวา ≈ ${((cells[0].w - b.w) / 2).toFixed(1)} mm · บน/ล่าง ≈ ${((cells[0].h - b.h) / 2).toFixed(1)} mm`;
+  const note = p.paper === '4x6-a4' ? ' · ป้อนกระดาษ 4×6 กึ่งกลางถาดบนไดรเวอร์ A4' : '';
+  info.textContent = `ขนาดภาพที่พิมพ์ ≈ ${b.w.toFixed(1)} x ${b.h.toFixed(1)} mm · ขอบซ้าย/ขวา ≈ ${((cells[0].w - b.w) / 2).toFixed(1)} mm · บน/ล่าง ≈ ${((cells[0].h - b.h) / 2).toFixed(1)} mm${note}`;
 }
 
 // ═════════ Tab: จัดการภาพบนโฮส (R2 Gallery & Deletion) ═════════

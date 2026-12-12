@@ -10,7 +10,8 @@
 const CARD = { w: 101.6, h: 152.4 }; // 4x6 นิ้ว (mm)
 const PAPER = {
   '4x6': { w: 101.6, h: 152.4, size: '4in 6in' },
-  a4: { w: 210, h: 297, size: 'A4' },
+  '4x6-a4': { w: 210, h: 297, size: 'A4 portrait' },
+  a4: { w: 210, h: 297, size: 'A4 portrait' },
 };
 // ลดความสูงหน้าลงเล็กน้อย กัน Chrome ปัดเศษแล้วดันเนื้อหาไปหน้า 2 (ภาพเลื่อนเพียง 0.25 mm)
 const SAFETY_MM = 0.5;
@@ -39,12 +40,13 @@ function setPageSize(paper) {
 
 function normalize(opts = {}) {
   const num = (v, d, min, max) => Math.min(max, Math.max(min, Number.isFinite(+v) ? +v : d));
+  const paper = opts.paper === 'a4' || opts.paper === '4x6-a4' ? opts.paper : '4x6';
   return {
-    paper: opts.paper === 'a4' ? 'a4' : '4x6',
+    paper,
     marginMm: num(opts.marginMm, 4, 0, 10),
     scale: num(opts.scale, 100, 85, 100),
-    offsetXmm: num(opts.offsetXmm, 0, -5, 5),
-    offsetYmm: num(opts.offsetYmm, 0, -5, 5),
+    offsetXmm: num(opts.offsetXmm, 0, -15, 15),
+    offsetYmm: num(opts.offsetYmm, 0, -15, 15),
     copies: Math.round(num(opts.copies, 1, 1, 2)),
   };
 }
@@ -58,6 +60,11 @@ function cellRects(paper) {
       { x: x0, y: y0, w: CARD.w, h: CARD.h, guide: true },
       { x: x0 + CARD.w, y: y0, w: CARD.w, h: CARD.h, guide: true },
     ];
+  }
+  if (paper === '4x6-a4') {
+    // ไดรเวอร์ยังตั้งเป็น A4 แนวตั้ง แต่ใส่กระดาษ 4x6 ป้อนกึ่งกลางด้านบน (แก้ปัญหา Chrome จัดหน้า 4x6 กลางแผ่น A4 แล้วตกครึ่งล่าง)
+    const x0 = (PAPER['4x6-a4'].w - CARD.w) / 2;
+    return [{ x: x0, y: 0, w: CARD.w, h: CARD.h, guide: false }];
   }
   return [{ x: 0, y: 0, w: CARD.w, h: CARD.h - SAFETY_MM, guide: false }];
 }
@@ -130,7 +137,18 @@ async function runPrint(root) {
     requestAnimationFrame(() => requestAnimationFrame(finish));
     setTimeout(finish, 200);
   });
-  window.print(); // ใน --kiosk-printing จะส่งงานพิมพ์ทันทีโดยไม่แสดงหน้าต่าง
+  // ล้าง document.title ชั่วคราวตอนปริ้นต์ กันข้อความชื่อหน้าหลุดติดหัวกระดาษแม้ลืมปิด Headers & Footers ใน Chrome
+  const prevTitle = document.title;
+  document.title = '';
+  const restoreTitle = () => {
+    if (document.title === '') document.title = prevTitle;
+  };
+  window.addEventListener('afterprint', restoreTitle, { once: true });
+  try {
+    window.print(); // ใน --kiosk-printing จะส่งงานพิมพ์ทันทีโดยไม่แสดงหน้าต่าง
+  } finally {
+    setTimeout(restoreTitle, 1500);
+  }
 }
 
 function cleanupLater(root) {

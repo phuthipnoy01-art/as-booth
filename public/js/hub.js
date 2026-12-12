@@ -90,7 +90,7 @@ async function loadDevice() {
     row(navigator.onLine ? 'wifi' : 'wifiOff', 'อินเทอร์เน็ต', navigator.onLine ? 'ออนไลน์' : 'ออฟไลน์', navigator.onLine ? 'text-emerald-600' : 'text-amber-600'),
     row('camera', 'กล้อง', cam, camTone),
     row('cloud', 'ภาพรออัปโหลด (เครื่องนี้)', `${pending} ภาพ`, pending ? 'text-amber-600' : 'text-ink-900'),
-    row('printer', 'การพิมพ์', `${S.print.paper === 'a4' ? 'A4 (2 รูป)' : '4x6 นิ้ว'} · ${S.print.autoPrint ? 'Auto-Print' : 'กดปริ้นต์เอง'}`),
+    row('printer', 'การพิมพ์', `${S.print.paper === 'a4' ? 'A4 (2 รูป)' : S.print.paper === '4x6-a4' ? '4x6 (ไดรเวอร์ A4)' : '4x6 นิ้ว'} · ${S.print.autoPrint ? 'Auto-Print' : 'กดปริ้นต์เอง'}`),
     row('scan', 'QR / อัปโหลดคลาวด์', S.delivery.upload ? 'เปิด' : 'ปิด (ออฟไลน์ล้วน)'),
   ].join('');
 }
