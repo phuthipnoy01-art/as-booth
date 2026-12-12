@@ -4,7 +4,7 @@
 //  (ไม่แคช /api/* — ข้อมูลภาพจริงยังมาจากเซิร์ฟเวอร์เสมอ)
 //  * แก้ไขไฟล์ในโปรเจกต์แล้ว ให้เปลี่ยน VERSION เพื่อบังคับอัปเดตแคช
 // ─────────────────────────────────────────────────────────────
-const VERSION = 'asbooth-v2.3.0';
+const VERSION = 'asbooth-v2.3.1';
 
 const SHELL = [
   '/',
@@ -14,7 +14,10 @@ const SHELL = [
   '/gallery',
   '/view',
   '/css/app.css',
+  '/favicon.ico',
+  '/favicon.png',
   '/favicon.svg',
+  '/apple-touch-icon.png',
   '/logo.svg',
   '/manifest.webmanifest',
   '/js/admin.js',
@@ -78,7 +81,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
 
-  if (req.mode === 'navigate' || /\.(?:js|mjs|css|html|webmanifest)$/.test(url.pathname)) {
+  if (req.mode === 'navigate' || /\.(?:js|mjs|css|html|webmanifest|svg|ico)$/.test(url.pathname) || /favicon|apple-touch-icon/.test(url.pathname)) {
     event.respondWith(networkFirst(req, url));
   } else {
     event.respondWith(cacheFirst(req));
