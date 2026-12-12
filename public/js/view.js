@@ -1,9 +1,10 @@
 // ───── หน้าดาวน์โหลด / แชร์ / พิมพ์ภาพ (/view?id=...) ─────
+import QRCode from './vendor/qrcode.mjs';
 import { composeStripPrintCanvas } from './compositor.js';
 import { hydrateIcons, icon } from './icons.js';
 import { printImage } from './print.js';
 import { getSettings, setSetting } from './settings.js';
-import { $, $$, canvasToBlob, fmtTime, toast } from './util.js';
+import { $, $$, canvasToBlob, fmtTime, publicUrl, toast } from './util.js';
 
 hydrateIcons();
 
@@ -93,7 +94,11 @@ function ready(meta) {
   img.onerror = () => setTimeout(check, 3000);
   img.src = url;
   const bits = [meta.nickname, fmtTime(meta.createdAt)].filter(Boolean);
-  $('#caption').textContent = bits.join(' · ');
+  const capText = bits.join(' · ');
+  $('#caption').textContent = capText;
+  const qrCap = $('#qrModalCap');
+  if (qrCap) qrCap.textContent = capText;
+  renderViewQr();
   $('#inAppNote').hidden = !isInApp;
   $('#iosTips').hidden = !isIOS;
   $('#androidTips').hidden = !isAndroid;
@@ -168,9 +173,50 @@ async function doPrint() {
   }
 }
 
+let viewQrSrc = '';
+
+async function renderViewQr() {
+  if (viewQrSrc || !ID_RE.test(id)) return;
+  try {
+    const shareUrl = publicUrl(`/view?id=${encodeURIComponent(id)}`, getSettings().delivery.publicBaseUrl);
+    viewQrSrc = await QRCode.toDataURL(shareUrl, {
+      width: 420,
+      margin: 1,
+      errorCorrectionLevel: 'M',
+      color: { dark: '#141418', light: '#ffffff' },
+    });
+    const inlineImg = $('#viewQrImg');
+    const modalImg = $('#qrModalImg');
+    if (inlineImg) inlineImg.src = viewQrSrc;
+    if (modalImg) modalImg.src = viewQrSrc;
+  } catch (err) {
+    console.warn('QR render failed', err);
+  }
+}
+
+function openQrModal() {
+  renderViewQr();
+  const modal = $('#qrModal');
+  if (modal) modal.hidden = false;
+}
+
+function closeQrModal() {
+  const modal = $('#qrModal');
+  if (modal) modal.hidden = true;
+}
+
 $('#btnSave').addEventListener('click', () => (isIOS ? share() : download()));
 $('#btnShare').addEventListener('click', share);
 $('#btnPrint').addEventListener('click', doPrint);
+$('#btnQrBox')?.addEventListener('click', openQrModal);
+$('#btnQrMobile')?.addEventListener('click', openQrModal);
+$('#btnQrClose')?.addEventListener('click', closeQrModal);
+$('#qrModal')?.addEventListener('click', (e) => {
+  if (e.target === $('#qrModal')) closeQrModal();
+});
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !$('#qrModal')?.hidden) closeQrModal();
+});
 $('#btnPrintOpts')?.addEventListener('click', () => {
   const box = $('#printOptsBox');
   if (!box) return;
