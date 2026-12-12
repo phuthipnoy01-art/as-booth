@@ -1,5 +1,5 @@
 /* ─────────────────────────────────────────────────────────────
-   AS-Booth — Tailwind source
+   AS-Booth — Tailwind source (Minimal Korean Photo Studio)
    สร้างไฟล์ใช้งานจริงด้วย:  npm run build:css  →  public/css/app.css
    ───────────────────────────────────────────────────────────── */
 
@@ -13,25 +13,25 @@
 @font-face { font-family: 'Prompt'; font-style: normal; font-display: swap; font-weight: 800; src: url('/fonts/prompt-thai-800-normal.woff2') format('woff2'); unicode-range: U+02D7, U+0303, U+0331, U+0E01-0E5B, U+200C-200D, U+25CC; }
 @font-face { font-family: 'Prompt'; font-style: normal; font-display: swap; font-weight: 800; src: url('/fonts/prompt-latin-800-normal.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 /* ═════════════════════════════════════════════════════════════
-   Design tokens — โทนชมพู-ม่วง (Pink → Fuchsia → Purple)
+   Design tokens — Minimal Korean Photo Studio (Studio Blanc × Rose)
    ═════════════════════════════════════════════════════════════ */
 :root {
-  --brand-1: #ec4899; /* pink-500 */
-  --brand-2: #d946ef; /* fuchsia-500 */
-  --brand-3: #9333ea; /* purple-600 */
-  --plum: #160b1f; /* ink-950 */
+  --brand-1: #f43f5e; /* rose-500 */
+  --brand-2: #ec4899; /* pink-500 */
+  --brand-3: #8b5cf6; /* violet-500 */
+  --studio-bg: #fafafc;
+  --studio-dark: #0a0a0d;
 }
 
 @layer base {
   html { height: 100%; }
-  body { @apply font-sans antialiased text-ink-900; min-height: 100%; -webkit-tap-highlight-color: transparent; }
-  ::selection { background: rgba(236, 72, 153, .25); }
+  body { @apply font-sans antialiased text-ink-900 bg-[#fafafc]; min-height: 100%; -webkit-tap-highlight-color: transparent; }
+  ::selection { background: rgba(244, 63, 94, .18); }
   /* โหมด Kiosk: ห้ามเลือกข้อความ / ซูม / ลากรูป */
   body.kiosk { touch-action: manipulation; overscroll-behavior: none; user-select: none; -webkit-user-select: none; }
   body.kiosk img, body.kiosk canvas, body.kiosk video { -webkit-user-drag: none; user-select: none; }
@@ -40,136 +40,207 @@
 }
 
 @layer components {
-  /* ───── พื้นหลัง ───── */
+  /* ───── พื้นหลังสตูดิโอ ───── */
   .bg-aurora {
-    background-color: #fdf4ff;
+    background-color: var(--studio-bg);
     background-image:
-      radial-gradient(42rem 32rem at 8% -6%, rgba(244, 114, 182, .30), transparent 62%),
-      radial-gradient(38rem 30rem at 96% 4%, rgba(192, 132, 252, .32), transparent 62%),
-      radial-gradient(46rem 34rem at 50% 112%, rgba(232, 121, 249, .22), transparent 62%);
+      radial-gradient(52rem 36rem at 8% -10%, rgba(244, 114, 182, .11), transparent 62%),
+      radial-gradient(48rem 34rem at 94% -4%, rgba(139, 92, 246, .09), transparent 62%),
+      radial-gradient(54rem 34rem at 50% 114%, rgba(251, 207, 232, .10), transparent 64%);
     background-repeat: no-repeat;
+  }
+  .bg-studio-dots {
+    background-image: radial-gradient(rgba(20, 20, 24, .05) 1px, transparent 1px);
+    background-size: 24px 24px;
   }
   .bg-aurora-dark {
-    background-color: var(--plum);
+    background-color: var(--studio-dark);
     background-image:
-      radial-gradient(48rem 36rem at 12% 0%, rgba(236, 72, 153, .38), transparent 60%),
-      radial-gradient(44rem 34rem at 92% 12%, rgba(147, 51, 234, .45), transparent 60%),
-      radial-gradient(50rem 36rem at 50% 115%, rgba(217, 70, 239, .30), transparent 62%);
+      radial-gradient(52rem 34rem at 50% -10%, rgba(255, 255, 255, .055), transparent 64%),
+      radial-gradient(38rem 30rem at 88% 100%, rgba(244, 63, 94, .08), transparent 62%);
     background-repeat: no-repeat;
   }
-  .blob { position: absolute; border-radius: 9999px; filter: blur(72px); opacity: .55; pointer-events: none; animation: blob-float 18s ease-in-out infinite alternate; }
+  .blob { position: absolute; border-radius: 9999px; filter: blur(90px); opacity: .28; pointer-events: none; animation: blob-float 22s ease-in-out infinite alternate; }
   .noise::after {
-    content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .06; mix-blend-mode: overlay;
+    content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .028;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   }
 
   /* ───── ข้อความ / สีแบรนด์ ───── */
-  .text-gradient { @apply bg-gradient-to-r from-pink-500 via-fuchsia-500 to-purple-600 bg-clip-text text-transparent; }
-  .text-gradient-soft { @apply bg-gradient-to-r from-white via-pink-100 to-purple-200 bg-clip-text text-transparent; }
-  .bg-brand { @apply bg-gradient-to-r from-pink-500 via-fuchsia-500 to-purple-600; }
-  .bg-brand-br { @apply bg-gradient-to-br from-pink-500 via-fuchsia-500 to-purple-600; }
-  .gradient-ring { @apply bg-gradient-to-br from-pink-400 via-fuchsia-500 to-purple-600 p-[3px]; }
+  .text-gradient { @apply bg-gradient-to-r from-rose-500 via-pink-500 to-violet-500 bg-clip-text text-transparent; }
+  .text-gradient-soft { @apply bg-gradient-to-r from-white via-zinc-100 to-rose-100 bg-clip-text text-transparent; }
+  .bg-brand { @apply bg-gradient-to-r from-rose-500 via-pink-500 to-violet-500; }
+  .bg-brand-br { @apply bg-gradient-to-br from-rose-500 via-pink-500 to-violet-500; }
+  .gradient-ring { @apply bg-gradient-to-br from-rose-200/80 via-white to-violet-200/80 p-[1.5px]; }
+
+  /* ───── กรอบภาพสไตล์ Gallery Mat (ขับสีภาพถ่ายและกรอบให้เด่นที่สุด) ───── */
+  .photo-mount {
+    @apply rounded-[1.35rem] bg-white p-2 ring-1 ring-black/[0.07] sm:p-2.5;
+    box-shadow:
+      0 28px 64px -22px rgba(15, 23, 42, .22),
+      0 4px 14px -4px rgba(15, 23, 42, .07),
+      inset 0 1px 0 rgba(255, 255, 255, .95);
+  }
 
   .screen { @apply fixed inset-0 flex flex-col overflow-hidden; }
-  .screen.is-entering { animation: screen-in .4s cubic-bezier(.2, .8, .2, 1) both; }
+  .screen.is-entering { animation: screen-in .38s cubic-bezier(.2, .85, .25, 1) both; }
 
-  /* ───── ปุ่ม ───── */
-  .btn { @apply inline-flex items-center justify-center gap-3 rounded-2xl font-semibold transition duration-200 select-none whitespace-nowrap disabled:opacity-40 disabled:pointer-events-none; }
-  .btn:active { transform: scale(.97); }
+  /* ───── ปุ่ม (Apple × Studio Minimal) ───── */
+  .btn { @apply inline-flex items-center justify-center gap-2.5 rounded-2xl font-semibold tracking-[-0.01em] transition duration-200 select-none whitespace-nowrap disabled:opacity-40 disabled:pointer-events-none; }
+  .btn:active { transform: scale(.975); }
   .btn svg { @apply shrink-0; }
-  .btn-primary { @apply text-white bg-gradient-to-r from-pink-500 via-fuchsia-500 to-purple-600 shadow-lg shadow-pink-500/30 hover:shadow-xl hover:shadow-fuchsia-500/40 hover:brightness-110; }
-  .btn-shimmer { background-image: linear-gradient(90deg, #ec4899, #d946ef, #9333ea, #d946ef, #ec4899); background-size: 200% 100%; animation: shimmer 5s linear infinite, pulse-ring 2.2s infinite; }
-  .btn-shimmer-soft { background-image: linear-gradient(90deg, #ec4899, #d946ef, #9333ea, #d946ef, #ec4899); background-size: 200% 100%; animation: shimmer 5s linear infinite; }
-  .btn-secondary { @apply bg-white/85 text-ink-800 ring-1 ring-ink-200/80 shadow-sm backdrop-blur hover:bg-white hover:ring-pink-200; }
-  .btn-dark { @apply bg-ink-900 text-white shadow-lg shadow-ink-900/20 hover:bg-ink-800; }
-  .btn-danger { @apply bg-rose-500 text-white hover:bg-rose-600 shadow-lg shadow-rose-500/20; }
-  .btn-ghost { @apply bg-transparent hover:bg-pink-500/10; }
-  .btn-glass { @apply bg-white/10 text-white ring-1 ring-white/20 backdrop-blur-md hover:bg-white/20; }
-  .btn-soft { @apply bg-pink-50 text-pink-600 ring-1 ring-pink-100 hover:bg-pink-100; }
-  .btn-sm { @apply h-10 px-4 text-sm rounded-xl gap-2; }
-  .btn-md { @apply h-14 px-6 text-lg; }
-  .btn-lg { @apply h-20 px-10 text-2xl rounded-[1.4rem]; }
-  .btn-xl { @apply h-28 px-16 text-4xl rounded-full; }
-
-  /* ───── การ์ด ───── */
-  .card {
-    @apply rounded-3xl bg-white/75 ring-1 ring-white/80 backdrop-blur-xl;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .7), 0 24px 60px -28px rgba(147, 51, 234, .35), 0 10px 28px -16px rgba(236, 72, 153, .25);
+  .btn-primary {
+    @apply text-white;
+    background-image: linear-gradient(135deg, #f43f5e 0%, #ec4899 54%, #8b5cf6 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .24), 0 12px 28px -12px rgba(236, 72, 153, .55);
   }
-  .card-solid { @apply rounded-3xl bg-white ring-1 ring-ink-100 shadow-xl shadow-purple-900/5; }
+  .btn-primary:hover {
+    transform: translateY(-1px);
+    filter: brightness(1.04);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), 0 16px 34px -12px rgba(236, 72, 153, .62);
+  }
+  .btn-shimmer {
+    background-image: linear-gradient(110deg, #f43f5e, #ec4899, #8b5cf6, #ec4899, #f43f5e);
+    background-size: 220% 100%;
+    animation: shimmer 6s linear infinite;
+  }
+  .btn-shimmer-soft {
+    background-image: linear-gradient(110deg, #f43f5e, #ec4899, #8b5cf6, #ec4899, #f43f5e);
+    background-size: 220% 100%;
+    animation: shimmer 7s linear infinite;
+  }
+  .btn-secondary {
+    @apply bg-white/90 text-ink-900 ring-1 ring-black/[0.08] backdrop-blur-md hover:bg-white hover:ring-black/[0.16];
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
+  }
+  .btn-dark {
+    @apply bg-ink-900 text-white hover:bg-ink-800;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), 0 12px 28px -12px rgba(10, 10, 13, .45);
+  }
+  .btn-dark:hover { transform: translateY(-1px); }
+  .btn-danger { @apply bg-rose-600 text-white hover:bg-rose-700 shadow-sm shadow-rose-600/20; }
+  .btn-ghost { @apply bg-transparent text-ink-600 hover:bg-black/[0.045] hover:text-ink-900; }
+  .btn-glass { @apply bg-white/10 text-white ring-1 ring-white/20 backdrop-blur-xl hover:bg-white/20; }
+  .btn-soft { @apply bg-rose-50/90 text-rose-600 ring-1 ring-rose-200/70 hover:bg-rose-100/80; }
+  .btn-sm { @apply h-10 px-4 text-sm rounded-xl gap-2; }
+  .btn-md { @apply h-[3.25rem] px-6 text-base; }
+  .btn-lg { @apply h-[4.5rem] px-9 text-xl rounded-[1.25rem]; }
+  .btn-xl { @apply h-24 px-14 text-3xl rounded-full sm:h-[6.5rem] sm:px-16 sm:text-4xl; }
+
+  /* ───── การ์ด (Architectural Studio Surface) ───── */
+  .card {
+    @apply rounded-[1.75rem] bg-white/90 ring-1 ring-black/[0.06] backdrop-blur-2xl;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, .9),
+      0 1px 2px rgba(15, 23, 42, .03),
+      0 18px 44px -24px rgba(15, 23, 42, .14);
+  }
+  .card-solid {
+    @apply rounded-[1.75rem] bg-white ring-1 ring-black/[0.06];
+    box-shadow: 0 1px 3px rgba(15, 23, 42, .04), 0 14px 36px -22px rgba(15, 23, 42, .12);
+  }
   .glass { @apply bg-white/10 ring-1 ring-white/15 backdrop-blur-xl; }
 
-  .chip { @apply inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-medium; }
+  .chip { @apply inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-sm font-medium; }
 
-  /* ───── Step indicator ───── */
-  .steps { @apply flex items-center gap-1 rounded-full bg-white/70 p-1.5 ring-1 ring-white/80 shadow-sm backdrop-blur-xl; }
-  .step-dot { @apply flex items-center gap-2 rounded-full px-3 py-1.5 font-medium text-ink-400 transition; }
-  .step-dot b { @apply grid h-8 w-8 place-items-center rounded-full bg-ink-100 text-sm text-ink-500; }
-  .step-dot.is-active { @apply bg-white text-ink-900 shadow-sm; }
-  .step-dot.is-active b { @apply bg-gradient-to-br from-pink-500 to-purple-600 text-white shadow-md shadow-pink-500/30; }
-  .step-dot.is-done { @apply text-pink-600; }
-  .step-dot.is-done b { @apply bg-pink-100 text-pink-600; }
-
-  /* ───── เมนูหลัก ───── */
-  .menu-card {
-    @apply relative flex flex-col overflow-hidden rounded-[2rem] bg-white/70 p-7 ring-1 ring-white/80 backdrop-blur-xl transition duration-300;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .8), 0 30px 70px -34px rgba(147, 51, 234, .45);
+  /* ───── Step indicator (Apple Segmented Pill) ───── */
+  .steps {
+    @apply flex items-center gap-1 rounded-full bg-white/90 p-1.5 ring-1 ring-black/[0.07] backdrop-blur-xl;
+    box-shadow: 0 2px 12px -4px rgba(15, 23, 42, .08);
   }
-  .menu-card:hover { transform: translateY(-6px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .8), 0 40px 80px -30px rgba(236, 72, 153, .5); }
-  .menu-card .icon-tile { @apply grid h-16 w-16 place-items-center rounded-2xl text-white shadow-lg; }
-  .menu-card .deco { @apply pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full opacity-25 blur-2xl transition duration-500; }
-  .menu-card:hover .deco { @apply opacity-50 scale-125; }
+  .step-dot { @apply flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-medium text-ink-400 transition; }
+  .step-dot b { @apply grid h-7 w-7 place-items-center rounded-full bg-ink-100 text-xs font-bold text-ink-500 transition; }
+  .step-dot.is-active { @apply bg-ink-900 text-white shadow-sm; }
+  .step-dot.is-active b { @apply bg-white/20 text-white; }
+  .step-dot.is-done { @apply text-ink-700; }
+  .step-dot.is-done b { @apply bg-rose-50 text-rose-500 ring-1 ring-rose-200/70; }
+
+  /* ───── เมนูหลัก (Bento Studio Cards) ───── */
+  .menu-card {
+    @apply relative flex flex-col overflow-hidden rounded-[1.75rem] bg-white/90 p-7 ring-1 ring-black/[0.06] backdrop-blur-xl transition duration-300;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, .95),
+      0 1px 2px rgba(15, 23, 42, .03),
+      0 20px 48px -28px rgba(15, 23, 42, .15);
+  }
+  .menu-card:hover {
+    transform: translateY(-4px);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 1),
+      0 4px 12px rgba(15, 23, 42, .04),
+      0 28px 60px -26px rgba(15, 23, 42, .2);
+  }
+  .menu-card .icon-tile { @apply grid h-14 w-14 place-items-center rounded-2xl text-white shadow-md; }
+  .menu-card .deco { @apply pointer-events-none absolute -right-20 -top-20 h-44 w-44 rounded-full opacity-[0.12] blur-3xl transition duration-500; }
+  .menu-card:hover .deco { @apply opacity-[0.22] scale-110; }
 
   /* ───── การ์ดเลือกเทมเพลต / ฟิลเตอร์ ───── */
-  .option-card { @apply relative cursor-pointer rounded-3xl bg-white/80 p-3 text-left shadow-lg shadow-purple-900/5 ring-2 ring-transparent backdrop-blur transition duration-200; }
-  .option-card:hover { transform: translateY(-3px); }
-  .option-card:active { transform: scale(.98); }
-  .option-card.is-selected { @apply bg-white shadow-xl shadow-pink-500/25 ring-pink-500; }
-  .option-card .check { @apply absolute right-3 top-3 grid h-9 w-9 scale-50 place-items-center rounded-full bg-gradient-to-br from-pink-500 to-purple-600 text-white opacity-0 shadow-lg transition; }
+  .option-card {
+    @apply relative cursor-pointer rounded-[1.35rem] bg-white p-2.5 text-left ring-1 ring-black/[0.07] transition duration-200;
+    box-shadow: 0 2px 10px -4px rgba(15, 23, 42, .06);
+  }
+  .option-card:hover { transform: translateY(-3px); box-shadow: 0 12px 26px -12px rgba(15, 23, 42, .14); }
+  .option-card:active { transform: scale(.985); }
+  .option-card.is-selected {
+    @apply bg-white ring-2 ring-ink-900;
+    box-shadow: 0 16px 34px -14px rgba(15, 23, 42, .22);
+  }
+  .option-card .check { @apply absolute right-3.5 top-3.5 grid h-8 w-8 scale-50 place-items-center rounded-full bg-ink-900 text-white opacity-0 shadow-md transition; }
   .option-card.is-selected .check { @apply scale-100 opacity-100; }
 
   .filter-chip { @apply flex shrink-0 cursor-pointer flex-col items-center gap-1.5 rounded-2xl p-1.5 ring-2 ring-transparent transition hover:bg-white/10; }
-  .filter-chip.is-selected { @apply bg-white/15 ring-pink-400 shadow-lg shadow-pink-500/20; }
+  .filter-chip.is-selected { @apply bg-white/15 ring-white shadow-md; }
   .filter-chip .swatch { @apply h-14 w-20 overflow-hidden rounded-xl bg-ink-900 sm:h-16 sm:w-24; }
 
-  /* ───── Switch ───── */
-  .switch { @apply relative inline-flex shrink-0 cursor-pointer appearance-none rounded-full bg-ink-200 transition-colors duration-200; width: 3.25rem; height: 1.85rem; }
-  .switch::after { content: ''; @apply absolute left-1 top-1 rounded-full bg-white shadow transition-transform duration-200; width: 1.35rem; height: 1.35rem; }
-  .switch:checked { background-image: linear-gradient(90deg, var(--brand-1), var(--brand-3)); }
-  .switch:checked::after { transform: translateX(1.4rem); }
-  .switch-lg { width: 4.5rem; height: 2.5rem; }
-  .switch-lg::after { width: 2rem; height: 2rem; }
-  .switch-lg:checked::after { transform: translateX(2rem); }
+  /* ───── Switch (iOS Style) ───── */
+  .switch { @apply relative inline-flex shrink-0 cursor-pointer appearance-none rounded-full bg-ink-200 transition-colors duration-200; width: 3.1rem; height: 1.8rem; }
+  .switch::after { content: ''; @apply absolute left-[3px] top-[3px] rounded-full bg-white shadow-sm transition-transform duration-200; width: 1.4rem; height: 1.4rem; }
+  .switch:checked { background-image: linear-gradient(135deg, var(--brand-1), var(--brand-2)); }
+  .switch:checked::after { transform: translateX(1.3rem); }
+  .switch-lg { width: 4.25rem; height: 2.4rem; }
+  .switch-lg::after { width: 1.95rem; height: 1.95rem; left: 4px; top: 3.5px; }
+  .switch-lg:checked::after { transform: translateX(1.85rem); }
 
-  /* ───── ฟอร์ม (Admin) ───── */
-  .input { @apply h-11 w-full rounded-xl border border-ink-200 bg-white/90 px-3 text-base text-ink-900 outline-none transition placeholder:text-ink-300 focus:border-pink-400 focus:ring-4 focus:ring-pink-500/15; }
-  .input-sm { @apply h-9 rounded-lg px-2 text-sm; }
-  .label { @apply mb-1 block text-sm font-medium text-ink-600; }
+  /* ───── ฟอร์ม (Admin — macOS / Linear Clean) ───── */
+  .input { @apply h-11 w-full rounded-xl border border-ink-200 bg-ink-50/70 px-3.5 text-sm text-ink-900 outline-none transition placeholder:text-ink-400 focus:border-ink-900 focus:bg-white focus:ring-4 focus:ring-ink-900/[0.06] sm:text-base; }
+  .input-sm { @apply h-9 rounded-lg px-2.5 text-sm; }
+  .label { @apply mb-1.5 block text-xs font-semibold tracking-wide text-ink-600; }
   .hint { @apply mt-1 text-xs text-ink-500; }
-  .admin-tab { @apply flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left font-medium text-ink-600 transition hover:bg-white/70; }
-  .admin-tab.is-active { @apply bg-white text-pink-600 shadow-sm ring-1 ring-pink-100; }
-  .admin-tab.is-active svg { @apply text-pink-500; }
-  .admin-row { @apply flex items-center justify-between gap-4 border-b border-ink-100 py-3 last:border-0; }
-  .range { @apply w-full accent-pink-500; }
+  .admin-tab { @apply flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm font-medium text-ink-500 transition hover:bg-black/[0.04] hover:text-ink-900; }
+  .admin-tab.is-active {
+    @apply bg-white font-semibold text-ink-950 ring-1 ring-black/[0.06];
+    box-shadow: 0 1px 3px rgba(15, 23, 42, .06);
+  }
+  .admin-tab.is-active svg { @apply text-rose-500; }
+  .admin-row { @apply flex items-center justify-between gap-4 border-b border-ink-100 py-3.5 last:border-0; }
+  .range { @apply w-full accent-rose-500; }
 
-  /* ───── คีย์บอร์ดบนจอ ───── */
+  /* ───── คีย์บอร์ดบนจอ (iPadOS Tactile Keycaps) ───── */
   .osk { @apply select-none; }
   .osk-row { @apply mb-[min(0.5rem,0.9vh)] flex justify-center gap-2; }
-  .osk-key { @apply h-[min(4rem,6.2vh)] min-w-[3.75rem] rounded-xl bg-white/90 px-2 text-2xl font-medium text-ink-800 shadow ring-1 ring-ink-200 transition active:scale-95 active:bg-pink-100; }
+  .osk-key {
+    @apply h-[min(4rem,6.2vh)] min-w-[3.75rem] rounded-xl bg-white px-2 text-2xl font-medium text-ink-900 ring-1 ring-black/[0.07] transition active:scale-95 active:bg-ink-100;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .06), 0 2px 0 rgba(15, 23, 42, .05);
+  }
   .osk-key.wide { @apply min-w-[7rem] text-lg; }
   .osk-key.space { @apply min-w-[22rem] text-lg; }
-  .osk-key.on { @apply bg-gradient-to-br from-pink-500 to-purple-600 text-white ring-pink-500; }
+  .osk-key.on { @apply bg-ink-900 text-white ring-ink-900; }
 
-  /* ───── เลนส์กล้องหน้าแรก ───── */
+  /* ───── เลนส์กล้องหน้าแรก (Studio Halo Ring) ───── */
   .lens { @apply relative grid place-items-center rounded-full; }
-  .lens::before { content: ''; position: absolute; inset: -6px; border-radius: 9999px; background: conic-gradient(from 0deg, #f472b6, #c084fc, #e879f9, #fb7185, #f472b6); animation: spin 6s linear infinite; filter: drop-shadow(0 0 24px rgba(236, 72, 153, .55)); }
+  .lens::before {
+    content: ''; position: absolute; inset: -4px; border-radius: 9999px;
+    background: conic-gradient(from 0deg, #fda4af, #f472b6, #c4b5fd, #e4e4e7, #fda4af);
+    animation: spin 10s linear infinite;
+    filter: drop-shadow(0 12px 28px rgba(244, 63, 94, .18));
+  }
   .lens > * { position: relative; }
 }
 
 @layer utilities {
   .text-balance { text-wrap: balance; }
   .mirror { transform: scaleX(-1); }
-  .scrollbar-thin { scrollbar-width: thin; scrollbar-color: rgba(168, 85, 247, .35) transparent; }
+  .scrollbar-thin { scrollbar-width: thin; scrollbar-color: rgba(113, 113, 124, .32) transparent; }
   .min-h-viewport { min-height: 100vh; min-height: 100dvh; }
   /* หน้า /view: ปรับขนาดภาพให้พอดีจอทั้งมือถือและคอมพิวเตอร์โดยไม่ดันปุ่มหรือ footer ตกขอบ */
   .view-photo {
@@ -185,39 +256,38 @@
 }
 
 /* ───── Animations ───── */
-@keyframes screen-in { from { opacity: 0; transform: translateY(14px) scale(.995); } to { opacity: 1; transform: none; } }
-@keyframes pulse-ring { 0% { box-shadow: 0 0 0 0 rgba(236, 72, 153, .6); } 70% { box-shadow: 0 0 0 40px rgba(236, 72, 153, 0); } 100% { box-shadow: 0 0 0 0 rgba(236, 72, 153, 0); } }
-@keyframes float-y { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
-@keyframes blob-float { 0% { transform: translate(0, 0) scale(1); } 50% { transform: translate(40px, -30px) scale(1.08); } 100% { transform: translate(-30px, 30px) scale(.95); } }
-@keyframes count-pop { 0% { transform: scale(.4); opacity: 0; } 25% { transform: scale(1.12); opacity: 1; } 70% { transform: scale(1); opacity: 1; } 100% { transform: scale(.85); opacity: 0; } }
-@keyframes pop-in { 0% { transform: scale(.6); opacity: 0; } 60% { transform: scale(1.06); opacity: 1; } 100% { transform: scale(1); } }
+@keyframes screen-in { from { opacity: 0; transform: translateY(10px) scale(.995); } to { opacity: 1; transform: none; } }
+@keyframes pulse-ring { 0% { box-shadow: 0 0 0 0 rgba(244, 63, 94, .28); } 70% { box-shadow: 0 0 0 24px rgba(244, 63, 94, 0); } 100% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0); } }
+@keyframes float-y { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+@keyframes blob-float { 0% { transform: translate(0, 0) scale(1); } 50% { transform: translate(36px, -24px) scale(1.06); } 100% { transform: translate(-24px, 24px) scale(.96); } }
+@keyframes count-pop { 0% { transform: scale(.45); opacity: 0; } 25% { transform: scale(1.08); opacity: 1; } 70% { transform: scale(1); opacity: 1; } 100% { transform: scale(.88); opacity: 0; } }
+@keyframes pop-in { 0% { transform: scale(.88); opacity: 0; } 65% { transform: scale(1.02); opacity: 1; } 100% { transform: scale(1); } }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes slide-up { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+@keyframes slide-up { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
 @keyframes flash-out { 0% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes progress { from { transform: scaleX(1); } to { transform: scaleX(0); } }
-@keyframes glow { 0%, 100% { box-shadow: 0 0 0 4px rgba(244, 114, 182, .95), 0 0 60px 10px rgba(217, 70, 239, .45); } 50% { box-shadow: 0 0 0 6px rgba(244, 114, 182, 1), 0 0 100px 24px rgba(217, 70, 239, .6); } }
+@keyframes glow { 0%, 100% { box-shadow: 0 0 0 3px rgba(244, 63, 94, .75), 0 24px 60px -16px rgba(244, 63, 94, .32); } 50% { box-shadow: 0 0 0 5px rgba(236, 72, 153, .9), 0 28px 80px -14px rgba(139, 92, 246, .38); } }
 @keyframes live-dot { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
 @keyframes shimmer { from { background-position: 0% 50%; } to { background-position: 200% 50%; } }
 
-.animate-pulse-ring { animation: pulse-ring 2.2s infinite; }
-.animate-float { animation: float-y 3.2s ease-in-out infinite; }
+.animate-pulse-ring { animation: pulse-ring 2.6s infinite; }
+.animate-float { animation: float-y 3.6s ease-in-out infinite; }
 .animate-count { animation: count-pop 1s ease-out both; }
-.animate-pop-in { animation: pop-in .6s cubic-bezier(.2, .9, .3, 1.2) both; }
-.animate-fade-in { animation: fade-in .5s ease-out both; }
-.animate-slide-up { animation: slide-up .5s ease-out both; }
+.animate-pop-in { animation: pop-in .5s cubic-bezier(.2, .9, .3, 1.1) both; }
+.animate-fade-in { animation: fade-in .4s ease-out both; }
+.animate-slide-up { animation: slide-up .45s cubic-bezier(.2, .85, .25, 1) both; }
 .animate-flash { animation: flash-out .2s ease-out both; }
 .animate-spin-slow { animation: spin 1s linear infinite; }
-.animate-glow { animation: glow 1.6s ease-in-out infinite; }
+.animate-glow { animation: glow 1.8s ease-in-out infinite; }
 .animate-live { animation: live-dot 1.4s ease-in-out infinite; }
-.animate-shimmer { background-size: 200% 100%; animation: shimmer 4s linear infinite; }
+.animate-shimmer { background-size: 220% 100%; animation: shimmer 5s linear infinite; }
 .progress-bar { transform-origin: left center; animation-name: progress; animation-timing-function: linear; animation-fill-mode: both; }
 
-/* ตัวเลขนับถอยหลัง: ไล่สีชมพู-ม่วง + เรืองแสง */
+/* ตัวเลขนับถอยหลัง: ขาวคมชัดสไตล์สตูดิโอ */
 .countdown-num {
   color: #fff;
-  -webkit-text-stroke: 3px rgba(236, 72, 153, .55);
-  text-shadow: 0 0 40px rgba(236, 72, 153, .95), 0 0 90px rgba(147, 51, 234, .8), 0 10px 30px rgba(0, 0, 0, .55);
+  text-shadow: 0 12px 48px rgba(0, 0, 0, .55), 0 2px 12px rgba(0, 0, 0, .35);
 }
 
 @media (prefers-reduced-motion: reduce) {

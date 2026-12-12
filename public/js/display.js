@@ -78,7 +78,7 @@ function animateTotal(to) {
   if (from === to) return;
   const t0 = performance.now();
   const step = (t) => {
-    const p = Math.min(1, (t - t0) / 1200);
+    const p = Math.max(0, Math.min(1, (t - t0) / 1200));
     const v = Math.round(from + (to - from) * (1 - Math.pow(1 - p, 3)));
     $('#totalCount').textContent = v.toLocaleString('th-TH');
     state.shownTotal = v;
@@ -89,10 +89,10 @@ function animateTotal(to) {
 
 function renderLive() {
   const badge = $('#liveBadge');
-  badge.className = `chip px-[1vw] py-[0.6vh] text-[1.8vh] font-bold ring-1 ${state.online ? 'bg-pink-500/20 text-pink-100 ring-pink-400/40' : 'bg-ink-500/20 text-ink-300 ring-ink-400/30'}`;
+  badge.className = `chip px-[1vw] py-[0.6vh] text-[1.7vh] font-bold ring-1 ${state.online ? 'bg-rose-50 text-rose-600 ring-rose-200/80' : 'bg-ink-100 text-ink-500 ring-ink-200'}`;
   badge.innerHTML = state.online
-    ? `<span class="h-[1.2vh] w-[1.2vh] rounded-full bg-rose-500 animate-live"></span><span>LIVE</span>`
-    : `<span class="h-[1.2vh] w-[1.2vh] rounded-full bg-ink-400"></span><span>ออฟไลน์</span>`;
+    ? `<span class="h-[1.1vh] w-[1.1vh] rounded-full bg-rose-500 animate-live"></span><span>LIVE</span>`
+    : `<span class="h-[1.1vh] w-[1.1vh] rounded-full bg-ink-400"></span><span>ออฟไลน์</span>`;
 }
 
 function applyConfig(cfg = {}) {
@@ -121,13 +121,15 @@ function renderRecent() {
   $('#recentList').innerHTML = list
     .map(
       (it) => `
-      <div class="flex min-h-0 items-center gap-[0.8vw] rounded-[1.2vh] p-[0.6vh] transition ${state.current?.id === it.id ? 'bg-white/15 ring-2 ring-pink-400' : 'bg-white/5'}" data-rid="${esc(it.id)}">
-        <img src="${esc(it.thumb)}" class="aspect-[2/3] h-[8.4vh] shrink-0 rounded-[0.8vh] bg-ink-800 object-cover" alt="" />
-        <div class="min-w-0 flex-1">
-          <div class="truncate text-[2vh] font-semibold">${esc(it.nickname || 'ผู้ร่วมสนุก')}</div>
-          <div class="text-[1.6vh] text-white/55">#${it.seq} · ${esc(fmtTime(it.createdAt))}</div>
+      <div class="flex min-h-0 items-center gap-[0.8vw] rounded-[1.3vh] p-[0.65vh] transition ${state.current?.id === it.id ? 'bg-white shadow-md ring-2 ring-ink-900' : 'bg-white/75 ring-1 ring-black/[0.05]'}" data-rid="${esc(it.id)}">
+        <div class="aspect-[2/3] h-[8.2vh] shrink-0 overflow-hidden rounded-[0.8vh] bg-ink-100 p-[0.25vh]">
+          <img src="${esc(it.thumb)}" class="h-full w-full rounded-[0.55vh] object-contain" alt="" />
         </div>
-        ${state.freshIds.has(it.id) ? `<span class="shrink-0 rounded-full bg-brand px-[0.6vw] py-[0.2vh] text-[1.4vh] font-bold text-white">NEW</span>` : ''}
+        <div class="min-w-0 flex-1">
+          <div class="truncate text-[1.95vh] font-semibold text-ink-950">${esc(it.nickname || 'ผู้ร่วมสนุก')}</div>
+          <div class="text-[1.5vh] tabular-nums text-ink-400">#${it.seq} · ${esc(fmtTime(it.createdAt))}</div>
+        </div>
+        ${state.freshIds.has(it.id) ? `<span class="shrink-0 rounded-full bg-rose-500 px-[0.6vw] py-[0.2vh] text-[1.3vh] font-bold text-white">NEW</span>` : ''}
       </div>`,
     )
     .join('');
@@ -136,10 +138,13 @@ function renderRecent() {
 function highlightRecent() {
   $$('#recentList [data-rid]').forEach((el) => {
     const on = el.dataset.rid === state.current?.id;
-    el.classList.toggle('bg-white/15', on);
+    el.classList.toggle('bg-white', on);
+    el.classList.toggle('shadow-md', on);
     el.classList.toggle('ring-2', on);
-    el.classList.toggle('ring-pink-400', on);
-    el.classList.toggle('bg-white/5', !on);
+    el.classList.toggle('ring-ink-900', on);
+    el.classList.toggle('bg-white/75', !on);
+    el.classList.toggle('ring-1', !on);
+    el.classList.toggle('ring-black/[0.05]', !on);
   });
 }
 
@@ -163,6 +168,7 @@ async function showSlide(item, spotlight) {
 
   $('#caption').textContent = captionText(item);
   $('#qrImg').src = await qrFor(item);
+  $('#qrBox').hidden = false;
 
   const badge = $('#spotBadge');
   const prog = $('#spotProgress');
@@ -201,13 +207,15 @@ function renderGrid() {
   wall.innerHTML = slice
     .map(
       (it, i) => `
-      <figure class="relative min-h-0 overflow-hidden rounded-[1.4vh] bg-ink-800 shadow-xl ring-1 ring-white/10 animate-fade-in ${state.freshIds.has(it.id) ? 'animate-glow' : ''}" style="animation-delay:${i * 40}ms">
-        <img src="${esc(it.thumb)}" class="h-full w-full object-cover" alt="" />
-        <figcaption class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent px-[0.8vw] pb-[1vh] pt-[4vh]">
-          <div class="truncate text-[2vh] font-semibold">${esc(it.nickname || 'ผู้ร่วมสนุก')}</div>
-          <div class="text-[1.5vh] text-white/65">#${it.seq} · ${esc(fmtTime(it.createdAt))}</div>
+      <figure class="relative flex min-h-0 flex-col overflow-hidden rounded-[1.5vh] bg-white p-[0.65vh] shadow-[0_1.2vh_3vh_-1vh_rgba(15,23,42,0.14)] ring-1 ring-black/[0.06] animate-fade-in ${state.freshIds.has(it.id) ? 'animate-glow' : ''}" style="animation-delay:${i * 40}ms">
+        <div class="relative min-h-0 flex-1 overflow-hidden rounded-[1vh] bg-ink-100/85 p-[0.4vh]">
+          <img src="${esc(it.thumb)}" class="h-full w-full rounded-[0.7vh] object-contain" alt="" />
+        </div>
+        <figcaption class="flex shrink-0 items-center justify-between gap-[0.4vw] px-[0.4vw] pb-[0.2vh] pt-[0.6vh]">
+          <div class="truncate text-[1.75vh] font-semibold text-ink-900">${esc(it.nickname || `ภาพ #${it.seq}`)}</div>
+          <div class="shrink-0 text-[1.35vh] tabular-nums text-ink-400">${esc(fmtTime(it.createdAt))}</div>
         </figcaption>
-        ${state.freshIds.has(it.id) ? `<span class="absolute right-[0.6vw] top-[1vh] rounded-full bg-brand px-[0.7vw] py-[0.3vh] text-[1.5vh] font-bold text-white shadow-lg">NEW</span>` : ''}
+        ${state.freshIds.has(it.id) ? `<span class="absolute right-[1vh] top-[1vh] rounded-full bg-rose-500 px-[0.65vw] py-[0.25vh] text-[1.35vh] font-bold text-white shadow-md">NEW</span>` : ''}
       </figure>`,
     )
     .join('');

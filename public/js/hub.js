@@ -22,8 +22,8 @@ function tickClock() {
 }
 
 function setServer(ok) {
-  $('#hubServer').className = `chip ring-1 backdrop-blur ${ok ? 'bg-emerald-50/80 text-emerald-700 ring-emerald-200' : 'bg-rose-50/80 text-rose-700 ring-rose-200'}`;
-  $('#hubServer').innerHTML = `<span class="h-2 w-2 rounded-full ${ok ? 'bg-emerald-500 animate-live' : 'bg-rose-500'}"></span> ${ok ? 'เซิร์ฟเวอร์ออนไลน์' : 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้'}`;
+  $('#hubServer').className = `chip px-3 py-1 text-xs ring-1 ${ok ? 'bg-emerald-50 text-emerald-700 ring-emerald-200/80' : 'bg-rose-50 text-rose-700 ring-rose-200/80'}`;
+  $('#hubServer').innerHTML = `<span class="h-1.5 w-1.5 rounded-full ${ok ? 'bg-emerald-500 animate-live' : 'bg-rose-500'}"></span> ${ok ? 'ออนไลน์' : 'ออฟไลน์'}`;
 }
 
 async function loadGallery() {
@@ -35,23 +35,26 @@ async function loadGallery() {
     applyBranding(data.config);
     $('#hubTotal').textContent = data.total.toLocaleString('th-TH');
     $('#hubStats').innerHTML = `
-      <span class="chip bg-pink-50 text-pink-700 ring-1 ring-pink-100">ทั้งหมด <b>${data.total}</b></span>
-      <span class="chip bg-purple-50 text-purple-700 ring-1 ring-purple-100">แสดงบนจอ <b>${data.visible}</b></span>`;
+      <span class="chip bg-ink-100/90 px-3 py-1 text-xs text-ink-700 ring-1 ring-black/[0.05]">ทั้งหมด <b class="tabular-nums text-ink-950">${data.total}</b></span>
+      <span class="chip bg-ink-100/90 px-3 py-1 text-xs text-ink-700 ring-1 ring-black/[0.05]">บนจอ <b class="tabular-nums text-ink-950">${data.visible}</b></span>`;
     const items = data.items.slice(0, 8);
     $('#hubRecent').innerHTML = items.length
       ? items
           .map(
             (it) => `
-        <a href="/view?id=${encodeURIComponent(it.id)}" target="_blank" rel="noopener" class="group relative aspect-[2/3] overflow-hidden rounded-2xl bg-ink-100 shadow-md ring-1 ring-white/80 transition hover:-translate-y-1 hover:shadow-xl hover:shadow-pink-500/20">
-          <img src="${esc(it.thumb)}" loading="lazy" class="h-full w-full object-cover transition duration-500 group-hover:scale-105" alt="" />
-          <span class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink-950/80 to-transparent px-2 pb-1.5 pt-6 text-[11px] text-white">
-            <b class="block truncate">${esc(it.nickname || `#${it.seq}`)}</b>${esc(fmtTime(it.createdAt))}
-          </span>
+        <a href="/view?id=${encodeURIComponent(it.id)}" target="_blank" rel="noopener" class="group flex flex-col overflow-hidden rounded-2xl bg-white p-1.5 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.08)] ring-1 ring-black/[0.06] transition duration-200 hover:-translate-y-1 hover:shadow-[0_14px_28px_-12px_rgba(15,23,42,0.18)]">
+          <div class="relative aspect-[2/3] w-full overflow-hidden rounded-xl bg-ink-100/80 p-1">
+            <img src="${esc(it.thumb)}" loading="lazy" class="h-full w-full rounded-lg object-contain transition duration-500 group-hover:scale-[1.03]" alt="" />
+          </div>
+          <div class="mt-1.5 flex items-center justify-between gap-1 px-1 pb-0.5 text-[11px]">
+            <b class="truncate font-semibold text-ink-800">${esc(it.nickname || `#${it.seq}`)}</b>
+            <span class="shrink-0 tabular-nums text-ink-400">${esc(fmtTime(it.createdAt).replace(' น.', ''))}</span>
+          </div>
         </a>`,
           )
           .join('')
-      : `<div class="col-span-full grid place-items-center rounded-2xl border-2 border-dashed border-pink-200 py-10 text-center text-ink-500">
-           ${icon('camera', 'w-10 h-10 text-pink-300')}<p class="mt-2">ยังไม่มีภาพในระบบ — เปิดตู้ถ่ายรูปแล้วเริ่มถ่ายได้เลย!</p></div>`;
+      : `<div class="col-span-full grid place-items-center rounded-2xl border border-dashed border-ink-200 bg-ink-50/70 py-10 text-center text-sm text-ink-500">
+           ${icon('camera', 'w-9 h-9 text-ink-300')}<p class="mt-2">ยังไม่มีภาพในระบบ — เปิดตู้ถ่ายรูปแล้วเริ่มถ่ายได้เลย!</p></div>`;
   } catch (err) {
     console.warn(err);
     setServer(false);
@@ -62,8 +65,8 @@ async function loadGallery() {
 }
 
 const row = (ic, label, value, tone = 'text-ink-900') => `
-  <div class="flex items-center justify-between gap-3 rounded-xl bg-white/70 px-4 py-2.5 ring-1 ring-white/80">
-    <span class="flex items-center gap-2.5 text-ink-600">${icon(ic, 'w-4 h-4 text-pink-500')} ${label}</span>
+  <div class="flex items-center justify-between gap-3 py-3 text-sm">
+    <span class="flex items-center gap-2.5 text-ink-500">${icon(ic, 'w-4 h-4 text-ink-400')} ${label}</span>
     <span class="text-right font-semibold ${tone}">${value}</span>
   </div>`;
 
@@ -107,10 +110,10 @@ function renderShortcuts() {
       ([label, ic, cmd], i) => `
       <div>
         <div class="mb-1.5 flex items-center justify-between gap-2">
-          <b class="flex items-center gap-2 text-sm">${icon(ic, 'w-4 h-4 text-pink-500')} ${label}</b>
-          <button class="btn btn-soft btn-sm h-8" data-copy="${i}">${icon('save', 'w-3.5 h-3.5')} คัดลอก</button>
+          <b class="flex items-center gap-2 text-xs font-semibold text-ink-700 sm:text-sm">${icon(ic, 'w-4 h-4 text-rose-500')} ${label}</b>
+          <button class="btn btn-secondary btn-sm h-7 rounded-full px-3 text-xs" data-copy="${i}">${icon('save', 'w-3.5 h-3.5')} คัดลอก</button>
         </div>
-        <code class="block break-all rounded-xl bg-ink-950 px-4 py-3 font-mono text-xs leading-relaxed text-pink-100 shadow-inner">${esc(cmd)}</code>
+        <code class="block break-all rounded-xl bg-ink-950 px-3.5 py-2.5 font-mono text-[11px] leading-relaxed text-zinc-200 ring-1 ring-black/10">${esc(cmd)}</code>
       </div>`,
     )
     .join('');

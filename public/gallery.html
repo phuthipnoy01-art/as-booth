@@ -4,31 +4,31 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>แกลเลอรีรวมภาพ — AS-Booth</title>
-    <meta name="theme-color" content="#fdf4ff" />
+    <meta name="theme-color" content="#fafafc" />
     <meta name="robots" content="noindex, nofollow" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="preload" href="/fonts/prompt-thai-800-normal.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/css/app.css" />
   </head>
-  <body class="min-h-viewport overflow-x-hidden bg-[#fdf4ff]">
-    <!-- พื้นหลังแสงฟุ้ง (fixed เต็มจอ ไม่มีรอยต่อเมื่อเลื่อน) -->
+  <body class="min-h-viewport overflow-x-hidden bg-[#fafafc]">
+    <!-- พื้นหลังสตูดิโอฟุ้งบางเบา (fixed เต็มจอ ไม่มีรอยต่อเมื่อเลื่อน) -->
     <div class="bg-aurora pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
-      <div class="blob -left-32 -top-32 h-80 w-80 bg-pink-300/70"></div>
-      <div class="blob -right-32 top-32 h-80 w-80 bg-purple-300/70" style="animation-delay: -6s"></div>
+      <div class="blob -left-32 -top-32 h-80 w-80 bg-rose-200"></div>
+      <div class="blob -right-32 top-32 h-80 w-80 bg-violet-200" style="animation-delay: -6s"></div>
     </div>
 
-    <div class="relative mx-auto flex min-h-viewport w-full max-w-6xl flex-col px-4 py-5 sm:px-6 lg:px-8">
-      <!-- ───── Header ───── -->
+    <div class="relative mx-auto flex min-h-viewport w-full max-w-6xl flex-col px-4 py-6 sm:px-6 lg:px-8">
+      <!-- ───── Editorial Studio Header ───── -->
       <header class="shrink-0 text-center">
-        <span class="chip bg-white/80 px-3.5 py-1 text-xs text-pink-600 shadow-sm ring-1 ring-pink-100 backdrop-blur sm:text-sm">
-          <span class="grid h-4 w-4 place-items-center rounded-full bg-brand-br text-white sm:h-5 sm:w-5"><i data-icon="camera" class="h-2.5 w-2.5 sm:h-3 sm:w-3"></i></span>
+        <span class="chip bg-white/90 px-3.5 py-1 text-xs font-semibold text-ink-700 shadow-sm ring-1 ring-black/[0.06] backdrop-blur">
+          <span class="grid h-4 w-4 place-items-center rounded-full bg-ink-900 text-white"><i data-icon="camera" class="h-2.5 w-2.5"></i></span>
           <span id="brandName">AS-Booth</span>
         </span>
-        <h1 id="eventName" class="mt-2.5 text-balance text-2xl font-extrabold leading-tight sm:text-3xl lg:text-4xl">แกลเลอรีรวมภาพในงาน</h1>
-        <p id="subtitle" class="mt-1 text-sm text-ink-500 sm:text-base"></p>
+        <h1 id="eventName" class="mt-3 text-balance text-2xl font-extrabold leading-tight tracking-[-0.025em] text-ink-950 sm:text-3xl lg:text-4xl">แกลเลอรีรวมภาพในงาน</h1>
+        <p id="subtitle" class="mt-1.5 text-sm text-ink-500 sm:text-base"></p>
       </header>
 
-      <main class="mt-5 flex flex-1 flex-col">
+      <main class="mt-6 flex flex-1 flex-col">
         <!-- กำลังโหลด -->
         <div id="stateLoading" class="my-auto flex flex-col items-center gap-4 py-12 text-center">
           <span class="lens h-16 w-16"><span class="h-full w-full rounded-full bg-white"></span></span>
@@ -37,75 +37,75 @@
 
         <!-- แกลเลอรีปิดใช้งาน -->
         <div id="stateDisabled" class="card mx-auto my-auto w-full max-w-md p-8 text-center" hidden>
-          <div class="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-pink-50 text-pink-500 ring-1 ring-pink-100"><i data-icon="image" class="h-8 w-8"></i></div>
-          <h2 class="mt-4 text-xl font-bold">แกลเลอรีรวมภาพยังไม่เปิดให้เข้าชม</h2>
+          <div class="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-ink-100 text-ink-500"><i data-icon="image" class="h-7 w-7"></i></div>
+          <h2 class="mt-4 text-xl font-bold text-ink-950">แกลเลอรีรวมภาพยังไม่เปิดให้เข้าชม</h2>
           <p class="mt-2 text-sm text-ink-500">ผู้จัดงานปิดการเข้าชมอัลบั้มรวมชั่วคราว — หากถ่ายรูปไว้แล้ว สามารถสแกน QR Code เฉพาะภาพของคุณเพื่อบันทึกได้ตามปกติ</p>
         </div>
 
         <!-- ต้องใส่รหัสเข้าชมอัลบั้ม -->
         <div id="stateLocked" class="card mx-auto my-auto w-full max-w-sm p-7 text-center animate-pop-in" hidden>
-          <div class="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-brand-br text-white shadow-lg shadow-pink-500/30"><i data-icon="lock" class="h-7 w-7"></i></div>
-          <h2 class="mt-4 text-xl font-bold">อัลบั้มนี้ตั้งรหัสเข้าชมไว้</h2>
+          <div class="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-ink-900 text-white shadow-md"><i data-icon="lock" class="h-6 w-6"></i></div>
+          <h2 class="mt-4 text-xl font-bold text-ink-950">อัลบั้มนี้ตั้งรหัสเข้าชมไว้</h2>
           <p class="mt-1 text-sm text-ink-500">กรอกรหัสงานเพื่อดูและดาวน์โหลดภาพทั้งหมด</p>
           <form id="passForm" class="mt-5 space-y-3">
             <input id="passInput" type="password" autocomplete="off" maxlength="32" placeholder="ใส่รหัสเข้าชมอัลบั้ม" class="input h-12 text-center text-lg font-medium tracking-wider" required />
             <p id="passError" class="text-sm font-medium text-rose-600" hidden></p>
-            <button type="submit" id="btnUnlock" class="btn btn-primary btn-md w-full">เข้าชมแกลเลอรี</button>
+            <button type="submit" id="btnUnlock" class="btn btn-dark btn-md w-full rounded-full">เข้าชมแกลเลอรี</button>
           </form>
         </div>
 
         <!-- รายการภาพทั้งหมด -->
         <div id="stateGallery" class="flex flex-1 flex-col" hidden>
-          <!-- แถบค้นหา + เรียงลำดับ + รีเฟรช -->
-          <div class="sticky top-3 z-20 mb-5 rounded-2xl bg-white/80 p-3 shadow-lg shadow-purple-900/10 ring-1 ring-white/90 backdrop-blur-xl">
-            <div class="flex flex-wrap items-center gap-2.5">
+          <!-- แถบค้นหาลอยตัวสไตล์ Apple -->
+          <div class="sticky top-3 z-20 mb-6 rounded-2xl bg-white/90 p-2.5 shadow-[0_12px_36px_-14px_rgba(15,23,42,0.12)] ring-1 ring-black/[0.07] backdrop-blur-2xl sm:p-3">
+            <div class="flex flex-wrap items-center gap-2">
               <div class="relative min-w-[13rem] flex-1">
                 <span class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-400"><i data-icon="search" class="h-4 w-4"></i></span>
-                <input id="searchInput" type="search" autocomplete="off" placeholder="ค้นหาชื่อเล่น, ห้อง หรือ #ลำดับ…" class="input h-10 pl-10 pr-9 text-sm sm:text-base" />
-                <button type="button" id="btnClearSearch" class="absolute right-2 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-lg text-ink-400 hover:bg-ink-100 hover:text-ink-700" hidden aria-label="ล้างคำค้นหา">
+                <input id="searchInput" type="search" autocomplete="off" placeholder="ค้นหาชื่อเล่น, ห้อง หรือ #ลำดับ…" class="input h-10 rounded-xl border-transparent bg-ink-100/80 pl-10 pr-9 text-sm focus:border-ink-900 focus:bg-white sm:text-base" />
+                <button type="button" id="btnClearSearch" class="absolute right-2 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-lg text-ink-400 hover:bg-ink-200/70 hover:text-ink-800" hidden aria-label="ล้างคำค้นหา">
                   <i data-icon="x" class="h-4 w-4"></i>
                 </button>
               </div>
-              <button type="button" id="btnSort" class="btn btn-secondary btn-sm h-10">ใหม่ล่าสุด</button>
-              <button type="button" id="btnRefresh" class="btn btn-secondary btn-sm h-10" title="โหลดภาพใหม่">
+              <button type="button" id="btnSort" class="btn btn-secondary btn-sm h-10 rounded-xl">ใหม่ล่าสุด</button>
+              <button type="button" id="btnRefresh" class="btn btn-secondary btn-sm h-10 rounded-xl" title="โหลดภาพใหม่">
                 <i data-icon="refresh" class="h-4 w-4"></i> <span class="hidden sm:inline">รีเฟรช</span>
               </button>
             </div>
-            <div class="mt-2 flex items-center justify-between px-1 text-xs text-ink-500">
-              <span id="countLine">กำลังโหลด…</span>
+            <div class="mt-2 flex items-center justify-between px-1.5 text-xs text-ink-400">
+              <span id="countLine" class="font-medium text-ink-600">กำลังโหลด…</span>
               <span>แตะที่ภาพเพื่อดูขนาดเต็มและบันทึก</span>
             </div>
           </div>
 
-          <!-- ตารางภาพ -->
-          <div id="photoGrid" class="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5"></div>
+          <!-- ตารางภาพสไตล์ Korean Photo Studio -->
+          <div id="photoGrid" class="grid grid-cols-2 gap-3.5 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5"></div>
 
           <!-- ไม่พบภาพ -->
           <div id="emptyBox" class="card mx-auto my-8 w-full max-w-md p-8 text-center" hidden>
-            <div class="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-pink-50 text-pink-400"><i data-icon="camera" class="h-7 w-7"></i></div>
+            <div class="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-ink-100 text-ink-400"><i data-icon="camera" class="h-7 w-7"></i></div>
             <p id="emptyText" class="mt-3 font-medium text-ink-600">ยังไม่มีภาพในแกลเลอรี</p>
           </div>
 
           <!-- โหลดเพิ่มเติม -->
-          <div id="moreWrap" class="mt-6 text-center" hidden>
-            <button type="button" id="btnMore" class="btn btn-secondary btn-md">โหลดภาพเพิ่มเติม</button>
+          <div id="moreWrap" class="mt-8 text-center" hidden>
+            <button type="button" id="btnMore" class="btn btn-secondary btn-md rounded-full px-8">โหลดภาพเพิ่มเติม</button>
           </div>
         </div>
       </main>
 
-      <footer class="mt-8 flex flex-col items-center gap-2 pb-3 text-center">
+      <footer class="mt-10 flex flex-col items-center gap-2 pb-3 text-center">
         <a
           href="https://www.facebook.com/profile.php?id=61591898819391"
           target="_blank"
           rel="noopener noreferrer"
           aria-label="Facebook ครูน้อย RAM เต็ม"
           title="ติดตาม ครูน้อย RAM เต็ม บน Facebook"
-          class="group inline-flex items-center gap-2 rounded-full bg-white/80 py-1.5 pl-3.5 pr-1.5 text-xs shadow-md shadow-purple-500/10 ring-1 ring-white/90 backdrop-blur-xl transition duration-200 hover:-translate-y-0.5 hover:bg-white hover:shadow-lg hover:shadow-pink-500/20 hover:ring-pink-200"
+          class="group inline-flex items-center gap-2 rounded-full bg-white/90 py-1.5 pl-3.5 pr-1.5 text-xs shadow-[0_4px_18px_-6px_rgba(15,23,42,0.12)] ring-1 ring-black/[0.06] backdrop-blur-xl transition duration-200 hover:-translate-y-0.5 hover:bg-white hover:shadow-[0_10px_28px_-8px_rgba(15,23,42,0.18)] hover:ring-black/[0.12]"
         >
           <span class="h-2 w-2 rounded-full bg-brand-br"></span>
           <span class="text-ink-400">พัฒนาโดย</span>
           <b class="text-gradient font-bold">ครูน้อย RAM เต็ม</b>
-          <span class="grid h-6 w-6 place-items-center rounded-full bg-[#1877F2] text-white shadow-sm shadow-blue-500/40 transition duration-200 group-hover:scale-110">
+          <span class="grid h-6 w-6 place-items-center rounded-full bg-[#1877F2] text-white shadow-sm shadow-blue-500/35 transition duration-200 group-hover:scale-110">
             <svg viewBox="0 0 24 24" class="h-3.5 w-3.5 fill-current" aria-hidden="true"><path d="M13.5 21v-7.5h2.5l.4-3h-2.9V8.6c0-.9.3-1.5 1.5-1.5h1.6V4.4c-.3 0-1.2-.1-2.3-.1-2.3 0-3.8 1.4-3.8 3.9v2.3H8v3h2.5V21h3z"/></svg>
           </span>
         </a>
@@ -114,43 +114,41 @@
     </div>
 
     <!-- ───── Lightbox ดูภาพเต็ม + ดาวน์โหลด / แชร์ ───── -->
-    <div id="lightbox" class="fixed inset-0 z-50 flex flex-col bg-ink-950/92 text-white backdrop-blur-md animate-fade-in" hidden role="dialog" aria-modal="true">
+    <div id="lightbox" class="fixed inset-0 z-50 flex flex-col bg-ink-950/95 text-white backdrop-blur-2xl animate-fade-in" hidden role="dialog" aria-modal="true">
       <div class="flex shrink-0 items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <div class="min-w-0">
           <div id="lbTitle" class="truncate text-sm font-semibold sm:text-base"></div>
-          <div id="lbSub" class="text-xs text-white/60"></div>
+          <div id="lbSub" class="text-xs text-white/55"></div>
         </div>
         <div class="flex shrink-0 items-center gap-2">
-          <a id="lbViewLink" href="#" target="_blank" rel="noopener" class="btn btn-glass btn-sm text-xs sm:text-sm" title="เปิดลิงก์หน้าเดี่ยว">
+          <a id="lbViewLink" href="#" target="_blank" rel="noopener" class="btn btn-glass btn-sm rounded-full text-xs sm:text-sm" title="เปิดลิงก์หน้าเดี่ยว">
             <i data-icon="external" class="h-4 w-4"></i> <span class="hidden sm:inline">หน้าเดี่ยว</span>
           </a>
-          <button type="button" id="lbClose" class="grid h-10 w-10 place-items-center rounded-xl bg-white/10 text-white ring-1 ring-white/15 transition hover:bg-white/20" aria-label="ปิด">
+          <button type="button" id="lbClose" class="grid h-10 w-10 place-items-center rounded-full bg-white/10 text-white ring-1 ring-white/15 transition hover:bg-white/20" aria-label="ปิด">
             <i data-icon="x" class="h-5 w-5"></i>
           </button>
         </div>
       </div>
 
       <div id="lbStage" class="relative flex min-h-0 flex-1 items-center justify-center px-3 py-1 sm:px-14">
-        <button type="button" id="lbPrev" class="absolute left-2 top-1/2 z-10 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-white/15 text-white ring-1 ring-white/20 backdrop-blur transition hover:bg-white/25 sm:left-4" aria-label="ภาพก่อนหน้า">
+        <button type="button" id="lbPrev" class="absolute left-2 top-1/2 z-10 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-white/15 text-white ring-1 ring-white/15 backdrop-blur-xl transition hover:bg-white/25 sm:left-4" aria-label="ภาพก่อนหน้า">
           <i data-icon="left" class="h-5 w-5"></i>
         </button>
 
-        <figure class="gradient-ring max-h-full max-w-full rounded-2xl shadow-2xl shadow-pink-500/20">
-          <div class="overflow-hidden rounded-[0.875rem] bg-white p-1.5">
-            <img id="lbImg" class="block max-h-[calc(100dvh-11.5rem)] w-auto max-w-[calc(100vw-2.5rem)] rounded-lg object-contain select-auto sm:max-w-[calc(100vw-9rem)]" alt="ภาพถ่าย" />
-          </div>
+        <figure class="max-h-full max-w-full rounded-[1.25rem] bg-white p-2 shadow-[0_32px_90px_rgba(0,0,0,0.65)] ring-1 ring-white/20">
+          <img id="lbImg" class="block max-h-[calc(100dvh-11.5rem)] w-auto max-w-[calc(100vw-2.5rem)] rounded-lg object-contain select-auto sm:max-w-[calc(100vw-9rem)]" alt="ภาพถ่าย" />
         </figure>
 
-        <button type="button" id="lbNext" class="absolute right-2 top-1/2 z-10 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-white/15 text-white ring-1 ring-white/20 backdrop-blur transition hover:bg-white/25 sm:right-4" aria-label="ภาพถัดไป">
+        <button type="button" id="lbNext" class="absolute right-2 top-1/2 z-10 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-white/15 text-white ring-1 ring-white/15 backdrop-blur-xl transition hover:bg-white/25 sm:right-4" aria-label="ภาพถัดไป">
           <i data-icon="right" class="h-5 w-5"></i>
         </button>
       </div>
 
       <div class="flex shrink-0 flex-wrap items-center justify-center gap-2.5 px-4 pb-5 pt-2">
-        <button type="button" id="lbSave" class="btn btn-primary btn-shimmer-soft h-12 min-w-[11rem] px-6 text-base">
+        <button type="button" id="lbSave" class="btn btn-primary btn-shimmer-soft h-12 min-w-[11rem] rounded-full px-6 text-base">
           <i data-icon="download" class="h-5 w-5"></i> บันทึกรูปภาพ
         </button>
-        <button type="button" id="lbShare" class="btn btn-glass h-12 px-5 text-base" hidden>
+        <button type="button" id="lbShare" class="btn btn-glass h-12 rounded-full px-5 text-base" hidden>
           <i data-icon="share" class="h-5 w-5"></i> แชร์ภาพ
         </button>
       </div>
@@ -159,4 +157,3 @@
     <script type="module" src="/js/gallery.js"></script>
   </body>
 </html>
-

@@ -157,12 +157,12 @@ function renderCameraState() {
 // ═════════ Status bar (หน้าแรก) ═════════
 function pill(iconName, text, tone = 'white') {
   const tones = {
-    white: 'bg-white/10 text-white/80',
-    green: 'bg-emerald-500/20 text-emerald-200',
-    amber: 'bg-amber-500/20 text-amber-200',
-    red: 'bg-rose-500/20 text-rose-200',
+    white: 'bg-white/90 text-ink-600 ring-black/[0.06]',
+    green: 'bg-emerald-50/95 text-emerald-700 ring-emerald-200/80',
+    amber: 'bg-amber-50/95 text-amber-800 ring-amber-200/80',
+    red: 'bg-rose-50/95 text-rose-700 ring-rose-200/80',
   };
-  return `<span class="chip ${tones[tone]} ring-1 ring-white/10">${icon(iconName, 'w-4 h-4')}${esc(text)}</span>`;
+  return `<span class="chip ${tones[tone]} shadow-sm ring-1 backdrop-blur-xl">${icon(iconName, 'w-4 h-4')}${esc(text)}</span>`;
 }
 
 function renderStatusBar() {
@@ -273,15 +273,15 @@ function renderTemplates() {
     .map(
       (t) => `
       <button class="option-card ${t.id === state.template.id ? 'is-selected' : ''}" data-tpl="${esc(t.id)}">
-        <div class="relative aspect-[2/3] w-full overflow-hidden rounded-2xl bg-gradient-to-br from-pink-50 to-purple-50">
-          <img data-preview="${esc(t.id)}" class="absolute inset-0 h-full w-full object-contain p-1 opacity-0 drop-shadow-md transition-opacity duration-300" alt="" />
+        <div class="relative aspect-[2/3] w-full overflow-hidden rounded-xl bg-ink-100/85">
+          <img data-preview="${esc(t.id)}" class="absolute inset-0 h-full w-full object-contain p-1.5 opacity-0 drop-shadow-sm transition-opacity duration-300" alt="" />
         </div>
-        <div class="mt-3 px-1">
-          <div class="text-lg font-semibold leading-tight">${esc(t.name)}</div>
-          <div class="text-sm text-ink-500">${esc(t.description || '')}</div>
+        <div class="mt-2.5 px-1">
+          <div class="text-base font-bold leading-tight text-ink-950">${esc(t.name)}</div>
+          <div class="mt-0.5 text-xs text-ink-500">${esc(t.description || '')}</div>
         </div>
-        <span class="chip absolute left-5 top-5 bg-ink-900/75 px-3 py-1 text-xs text-white">${icon('camera', 'w-3.5 h-3.5')} ${t.slots.length} ภาพ</span>
-        <span class="check">${icon('check', 'w-5 h-5')}</span>
+        <span class="chip absolute left-4 top-4 bg-white/90 px-2.5 py-0.5 text-[11px] font-semibold text-ink-800 shadow-sm ring-1 ring-black/[0.06] backdrop-blur">${icon('camera', 'w-3 h-3 text-ink-500')} ${t.slots.length} ภาพ</span>
+        <span class="check">${icon('check', 'w-4 h-4')}</span>
       </button>`,
     )
     .join('');
@@ -415,8 +415,8 @@ function renderShotList() {
     .map((s, i) => {
       const done = state.shots[i];
       const current = i === state.shotIndex && !done && state.capturing;
-      return `<div class="relative w-full shrink-0 overflow-hidden rounded-2xl ${current ? 'ring-4 ring-pink-400 shadow-[0_0_30px_rgba(236,72,153,.5)]' : 'ring-1 ring-white/15'} bg-white/5" style="aspect-ratio:${s.w}/${s.h}">
-        ${done ? `<img src="${done.__thumb}" class="h-full w-full object-cover animate-pop-in" alt="">` : `<div class="grid h-full place-items-center text-4xl font-bold text-white/30">${i + 1}</div>`}
+      return `<div class="relative w-full shrink-0 overflow-hidden rounded-2xl ${current ? 'ring-2 ring-white shadow-[0_0_24px_rgba(255,255,255,.28)]' : 'ring-1 ring-white/15'} bg-white/[0.06]" style="aspect-ratio:${s.w}/${s.h}">
+        ${done ? `<img src="${done.__thumb}" class="h-full w-full object-cover animate-pop-in" alt="">` : `<div class="grid h-full place-items-center text-3xl font-bold text-white/30">${i + 1}</div>`}
       </div>`;
     })
     .join('');
@@ -636,7 +636,7 @@ function saveLocal() {
 function renderCopies() {
   $$('#copiesToggle [data-copies]').forEach((b) => {
     const on = Number(b.dataset.copies) === state.copies;
-    b.className = `rounded-lg px-4 py-2 text-lg font-semibold transition ${on ? 'bg-white text-pink-600 shadow' : 'text-ink-500'}`;
+    b.className = `rounded-full px-4 py-1.5 text-base font-semibold transition ${on ? 'bg-white text-ink-950 shadow-sm ring-1 ring-black/[0.06]' : 'text-ink-500 hover:text-ink-800'}`;
   });
 }
 

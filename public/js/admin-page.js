@@ -8,11 +8,12 @@ import { loadAllTemplates, onTemplatesChanged } from './templates.js';
 import { Uploader } from './uploader.js';
 import { toast } from './util.js';
 
-let templates = await loadAllTemplates();
+let templates = [];
 const reloadTemplates = async () => {
   templates = await loadAllTemplates();
 };
 onTemplatesChanged(reloadTemplates);
+reloadTemplates().catch(() => {});
 
 initAdmin({
   standalone: true,

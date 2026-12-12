@@ -34,7 +34,7 @@ function syncPrintControls() {
   if (paperSel) paperSel.value = getSettings().print.paper || '4x6';
   $$('#printCopies [data-copies]').forEach((b) => {
     const on = Number(b.dataset.copies) === printCopies;
-    b.className = `rounded-lg px-3 py-1 text-xs font-semibold transition ${on ? 'bg-pink-500 text-white shadow-sm' : 'text-ink-500 hover:text-ink-800'}`;
+    b.className = `rounded-full px-3 py-1 text-xs font-semibold transition ${on ? 'bg-ink-900 text-white shadow-sm' : 'text-ink-500 hover:text-ink-900'}`;
   });
 }
 

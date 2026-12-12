@@ -103,27 +103,27 @@ function showPinPad() {
   wrap.className = `fixed inset-0 z-[250] grid place-items-center animate-fade-in ${ctx.standalone ? 'bg-aurora' : 'bg-ink-950/70 backdrop-blur-md'}`;
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'cancel', '0', 'del'];
   wrap.innerHTML = `
-    <div class="card w-[22rem] bg-white/90 p-8 text-center animate-pop-in" data-box>
-      <div class="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-brand-br text-white shadow-lg shadow-pink-500/30">${icon('lock', 'w-8 h-8')}</div>
-      <h3 class="mt-4 text-2xl font-bold">สำหรับ<span class="text-gradient">ผู้ดูแลระบบ</span></h3>
-      <div data-dots class="my-6 flex h-6 justify-center gap-3"></div>
-      <div class="grid grid-cols-3 gap-3">
+    <div class="card w-[22rem] bg-white/95 p-8 text-center animate-pop-in" data-box>
+      <div class="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-ink-900 text-white shadow-md">${icon('lock', 'w-6 h-6')}</div>
+      <h3 class="mt-4 text-2xl font-extrabold tracking-tight text-ink-950">สำหรับ<span class="text-gradient">ผู้ดูแลระบบ</span></h3>
+      <div data-dots class="my-6 flex h-5 justify-center gap-3"></div>
+      <div class="grid grid-cols-3 gap-2.5">
         ${keys
           .map((k) => {
-            if (k === 'cancel') return `<button data-k="cancel" class="btn btn-ghost h-16 text-base text-ink-500">ยกเลิก</button>`;
-            if (k === 'del') return `<button data-k="del" class="btn btn-ghost h-16">${icon('backspace', 'w-7 h-7')}</button>`;
-            return `<button data-k="${k}" class="btn btn-secondary h-16 text-2xl">${k}</button>`;
+            if (k === 'cancel') return `<button data-k="cancel" class="btn btn-ghost h-15 rounded-2xl text-sm font-semibold text-ink-500" style="height:3.75rem">ยกเลิก</button>`;
+            if (k === 'del') return `<button data-k="del" class="btn btn-ghost h-15 rounded-2xl text-ink-700" style="height:3.75rem">${icon('backspace', 'w-6 h-6')}</button>`;
+            return `<button data-k="${k}" class="btn h-15 rounded-2xl bg-ink-100/90 text-2xl font-semibold text-ink-950 ring-1 ring-black/[0.04] hover:bg-ink-200/75" style="height:3.75rem">${k}</button>`;
           })
           .join('')}
       </div>
-      <button data-k="ok" class="btn btn-primary btn-md mt-4 w-full">เข้าสู่ระบบ</button>
+      <button data-k="ok" class="btn btn-dark btn-md mt-5 w-full rounded-full">เข้าสู่ระบบ</button>
     </div>`;
   document.body.appendChild(wrap);
   const dots = wrap.querySelector('[data-dots]');
   const render = () => {
     const slots = Math.min(12, Math.max(4, pin.length));
     dots.innerHTML = Array.from({ length: slots }, (_, i) =>
-      `<span class="h-4 w-4 rounded-full ${i < pin.length ? 'bg-gradient-to-br from-pink-500 to-purple-600 scale-110' : 'bg-ink-200'} transition"></span>`,
+      `<span class="h-3.5 w-3.5 rounded-full ${i < pin.length ? 'bg-ink-900 scale-110' : 'bg-ink-200'} transition"></span>`,
     ).join('');
   };
   const close = (opened) => {
@@ -235,24 +235,24 @@ function openPanel() {
   const standalone = !!ctx.standalone;
   root.innerHTML = `
     <div class="fixed inset-0 z-[200] animate-fade-in ${standalone ? 'bg-aurora p-0 lg:p-5' : 'bg-ink-950/60 p-3 backdrop-blur-md lg:p-6'}">
-      <div class="mx-auto flex h-full max-w-[92rem] overflow-hidden bg-white/80 shadow-2xl shadow-purple-900/20 ring-1 ring-white/80 backdrop-blur-xl ${standalone ? 'lg:rounded-[2rem]' : 'rounded-[2rem]'}">
-        <aside class="flex w-64 shrink-0 flex-col border-r border-white/70 bg-gradient-to-b from-pink-50/90 via-fuchsia-50/80 to-purple-100/80 p-4">
-          <a href="/" class="mb-6 flex items-center gap-3 rounded-2xl px-2 py-1 transition hover:bg-white/60" title="กลับเมนูหลัก">
-            <div class="grid h-11 w-11 place-items-center rounded-xl bg-brand-br text-white shadow-lg shadow-pink-500/30">${icon('sliders', 'w-5 h-5')}</div>
-            <div><div class="font-bold leading-tight">${esc(S().brandName)}</div><div class="text-xs text-pink-600">Admin Panel</div></div>
+      <div class="mx-auto flex h-full max-w-[92rem] overflow-hidden bg-white/95 shadow-[0_32px_80px_-24px_rgba(15,23,42,0.22)] ring-1 ring-black/[0.07] backdrop-blur-2xl ${standalone ? 'lg:rounded-[1.75rem]' : 'rounded-[1.75rem]'}">
+        <aside class="flex w-64 shrink-0 flex-col border-r border-black/[0.06] bg-ink-50/90 p-4">
+          <a href="/" class="mb-6 flex items-center gap-3 rounded-2xl px-2 py-1.5 transition hover:bg-black/[0.04]" title="กลับเมนูหลัก">
+            <div class="grid h-10 w-10 place-items-center rounded-xl bg-ink-900 text-white shadow-sm">${icon('sliders', 'w-5 h-5')}</div>
+            <div><div class="font-bold leading-tight tracking-tight text-ink-950">${esc(S().brandName)}</div><div class="text-xs font-medium text-ink-400">Admin Console</div></div>
           </a>
           <nav class="flex flex-col gap-1" data-tabs>
             ${TABS.map(([id, label, ic]) => `<button class="admin-tab" data-tab="${id}">${icon(ic, 'w-5 h-5')} ${label}</button>`).join('')}
           </nav>
-          <div class="mt-auto flex flex-col gap-2">
-            <p class="px-2 text-xs font-semibold uppercase tracking-wider text-ink-400">ไปที่</p>
-            <a href="/" class="btn btn-secondary btn-sm justify-start">${icon('grid', 'w-4 h-4 text-pink-500')} เมนูหลัก</a>
-            ${standalone ? `<a href="/booth" class="btn btn-secondary btn-sm justify-start">${icon('camera', 'w-4 h-4 text-pink-500')} ตู้ถ่ายรูป</a>` : ''}
-            <a href="/display" target="_blank" rel="noopener" class="btn btn-secondary btn-sm justify-start">${icon('monitor', 'w-4 h-4 text-pink-500')} จอประชาสัมพันธ์ ${icon('external', 'w-3.5 h-3.5 ml-auto text-ink-400')}</a>
-            <button class="btn btn-primary btn-md mt-2" data-close>${icon(standalone ? 'left' : 'check', 'w-5 h-5')} ${standalone ? 'กลับเมนูหลัก' : 'บันทึก & ปิด'}</button>
+          <div class="mt-auto flex flex-col gap-1.5 pt-4 border-t border-black/[0.05]">
+            <p class="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-ink-400">ทางลัด</p>
+            <a href="/" class="btn btn-secondary btn-sm justify-start">${icon('grid', 'w-4 h-4 text-ink-500')} เมนูหลัก</a>
+            ${standalone ? `<a href="/booth" class="btn btn-secondary btn-sm justify-start">${icon('camera', 'w-4 h-4 text-rose-500')} ตู้ถ่ายรูป</a>` : ''}
+            <a href="/display" target="_blank" rel="noopener" class="btn btn-secondary btn-sm justify-start">${icon('monitor', 'w-4 h-4 text-ink-500')} จอประชาสัมพันธ์ ${icon('external', 'w-3.5 h-3.5 ml-auto text-ink-400')}</a>
+            <button class="btn btn-dark btn-md mt-2 rounded-full" data-close>${icon(standalone ? 'left' : 'check', 'w-4 h-4')} ${standalone ? 'กลับเมนูหลัก' : 'บันทึก & ปิด'}</button>
           </div>
         </aside>
-        <main class="scrollbar-thin min-w-0 flex-1 overflow-y-auto p-6 lg:p-10" data-main></main>
+        <main class="scrollbar-thin min-w-0 flex-1 overflow-y-auto bg-white/50 p-6 lg:p-10" data-main></main>
       </div>
     </div>`;
   root.querySelector('[data-tabs]').addEventListener('click', (e) => {
@@ -288,9 +288,9 @@ function showTab(id) {
 // ═════════ Form helpers (data-bind → settings) ═════════
 const section = (title, body, desc = '') => `
   <section class="mb-8">
-    <h3 class="text-lg font-bold text-ink-900">${title}</h3>
-    ${desc ? `<p class="mb-2 text-sm text-ink-500">${desc}</p>` : ''}
-    <div class="mt-2 rounded-2xl bg-white/90 px-5 shadow-sm shadow-purple-900/5 ring-1 ring-ink-100">${body}</div>
+    <h3 class="text-base font-bold tracking-tight text-ink-950">${title}</h3>
+    ${desc ? `<p class="mb-2 mt-0.5 text-sm text-ink-500">${desc}</p>` : ''}
+    <div class="mt-2.5 rounded-2xl bg-white px-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] ring-1 ring-black/[0.06]">${body}</div>
   </section>`;
 const row = (label, control, hint = '') => `
   <div class="admin-row">
@@ -490,7 +490,13 @@ async function tabCamera(m) {
 
 // ═════════ Tab: กรอบรูป (Cloud Frames บน R2 + แคชออฟไลน์) ═════════
 async function tabFrames(m) {
-  const all = ctx.getTemplates();
+  let all = ctx.getTemplates();
+  if (!all.length) {
+    m.innerHTML = `<p class="text-sm text-ink-500">กำลังโหลดกรอบรูป…</p>`;
+    await ctx.reloadTemplates();
+    if (activeTab !== 'frames') return;
+    all = ctx.getTemplates();
+  }
   const disabled = new Set(S().templates.disabled || []);
   const localOnly = all.filter((t) => !t.builtin && t.source !== 'cloud');
   const cloudCount = all.filter((t) => !t.builtin && t.source === 'cloud').length;
@@ -520,8 +526,8 @@ async function tabFrames(m) {
             const isCloud = !t.builtin && t.source === 'cloud';
             const isLocal = !t.builtin && t.source !== 'cloud';
             return `
-          <div class="rounded-2xl bg-white/90 p-3 shadow-sm ring-1 ring-ink-100 transition hover:shadow-lg hover:shadow-pink-500/10" data-id="${esc(t.id)}">
-            <div class="relative aspect-[2/3] overflow-hidden rounded-xl bg-gradient-to-br from-pink-50 to-purple-50">
+          <div class="rounded-2xl bg-white p-3 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.07)] ring-1 ring-black/[0.06] transition hover:shadow-[0_12px_28px_-12px_rgba(15,23,42,0.16)]" data-id="${esc(t.id)}">
+            <div class="relative aspect-[2/3] overflow-hidden rounded-xl bg-ink-100/85">
               <img data-prev class="absolute inset-0 h-full w-full object-contain p-1" alt="" />
               ${isCloud ? `<span class="chip absolute left-2 top-2 bg-emerald-600/90 px-2 py-0.5 text-[11px] text-white shadow">${icon('cloud', 'w-3 h-3')} บนโฮส</span>` : ''}
               ${isLocal ? `<span class="chip absolute left-2 top-2 bg-amber-500/95 px-2 py-0.5 text-[11px] text-white shadow">เฉพาะเครื่องนี้</span>` : ''}
@@ -544,7 +550,7 @@ async function tabFrames(m) {
           .join('')}
       </div>
     </section>
-    <section class="rounded-3xl bg-gradient-to-br from-pink-50 to-purple-50 p-6 ring-1 ring-pink-100" data-editor></section>`;
+    <section class="rounded-3xl bg-ink-50/90 p-6 ring-1 ring-black/[0.06]" data-editor></section>`;
   bindForm(m);
 
   m.querySelector('[data-sync-frames]').addEventListener('click', async () => {
@@ -1101,13 +1107,13 @@ function tabGallery(m) {
       </div>
       <div class="flex flex-wrap gap-2">
         <a href="/gallery" target="_blank" rel="noopener" class="btn btn-soft btn-sm">${icon('image', 'w-4 h-4')} เปิด /gallery</a>
-        <button class="btn btn-secondary btn-sm" data-gallery-qr>${icon('qr', 'w-4 h-4 text-pink-500')} QR แกลเลอรีงาน</button>
-        <a href="/display" target="_blank" rel="noopener" class="btn btn-primary btn-sm">${icon('monitor', 'w-4 h-4')} เปิด /display</a>
+        <button class="btn btn-secondary btn-sm" data-gallery-qr>${icon('qr', 'w-4 h-4 text-rose-500')} QR แกลเลอรีงาน</button>
+        <a href="/display" target="_blank" rel="noopener" class="btn btn-dark btn-sm">${icon('monitor', 'w-4 h-4')} เปิด /display</a>
         <a href="/display?mode=grid" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">${icon('grid', 'w-4 h-4')} Grid Wall</a>
       </div>
     </div>
-    <div data-pub-cfg class="mb-4 rounded-2xl bg-white/90 p-4 shadow-sm ring-1 ring-ink-100"></div>
-    <div class="mb-4 flex flex-wrap items-end gap-3 rounded-2xl bg-gradient-to-r from-pink-50 to-purple-50 p-4 ring-1 ring-pink-100">
+    <div data-pub-cfg class="mb-4 rounded-2xl bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)] ring-1 ring-black/[0.06]"></div>
+    <div class="mb-4 flex flex-wrap items-end gap-3 rounded-2xl bg-ink-50/90 p-4 ring-1 ring-black/[0.06]">
       <div>
         <label class="label">Admin PIN ของเซิร์ฟเวอร์ (ADMIN_PIN)</label>
         <input type="password" class="input w-64" data-pin autocomplete="off" placeholder="ใส่ ADMIN_PIN แล้วกดโหลด" />
@@ -1468,13 +1474,13 @@ function renderGallery(m, data) {
     .map((it) => {
       const checked = selectedIds.has(it.id);
       return `
-      <div class="overflow-hidden rounded-2xl bg-white/90 shadow-sm transition ${checked ? 'ring-2 ring-pink-500 shadow-pink-500/15' : 'ring-1 ring-ink-100'} ${it.show ? '' : 'opacity-65'}" data-id="${esc(it.id)}">
-        <div class="relative aspect-[2/3] bg-ink-100">
+      <div class="overflow-hidden rounded-2xl bg-white shadow-[0_2px_10px_-4px_rgba(15,23,42,0.08)] transition ${checked ? 'ring-2 ring-ink-900 shadow-md' : 'ring-1 ring-black/[0.06]'} ${it.show ? '' : 'opacity-65'}" data-id="${esc(it.id)}">
+        <div class="relative aspect-[2/3] bg-ink-100/85 p-1">
           <a href="/view?id=${encodeURIComponent(it.id)}" target="_blank" rel="noopener" class="block h-full w-full" title="เปิดดูภาพเต็ม">
-            <img src="${esc(it.thumb)}" loading="lazy" class="h-full w-full object-cover" alt="" />
+            <img src="${esc(it.thumb)}" loading="lazy" class="h-full w-full rounded-lg object-contain" alt="" />
           </a>
-          <label class="absolute left-2 top-2 grid h-7 w-7 cursor-pointer place-items-center rounded-lg bg-white/90 shadow ring-1 ring-ink-200 hover:bg-white" title="เลือกภาพนี้">
-            <input type="checkbox" class="h-4 w-4 cursor-pointer accent-pink-500" data-select ${checked ? 'checked' : ''} />
+          <label class="absolute left-2 top-2 grid h-7 w-7 cursor-pointer place-items-center rounded-lg bg-white/95 shadow-sm ring-1 ring-black/[0.08] hover:bg-white" title="เลือกภาพนี้">
+            <input type="checkbox" class="h-4 w-4 cursor-pointer accent-ink-900" data-select ${checked ? 'checked' : ''} />
           </label>
           <span class="chip absolute right-2 top-2 bg-ink-900/75 px-2 py-0.5 text-[11px] text-white">#${it.seq}</span>
           ${it.size ? `<span class="chip absolute bottom-2 left-2 bg-ink-900/70 px-2 py-0.5 text-[11px] text-white">${esc(fmtBytes(it.size))}</span>` : ''}
@@ -1502,10 +1508,10 @@ function renderGallery(m, data) {
     if (e.target.checked) selectedIds.add(card.dataset.id);
     else selectedIds.delete(card.dataset.id);
     card.classList.toggle('ring-2', e.target.checked);
-    card.classList.toggle('ring-pink-500', e.target.checked);
-    card.classList.toggle('shadow-pink-500/15', e.target.checked);
+    card.classList.toggle('ring-ink-900', e.target.checked);
+    card.classList.toggle('shadow-md', e.target.checked);
     card.classList.toggle('ring-1', !e.target.checked);
-    card.classList.toggle('ring-ink-100', !e.target.checked);
+    card.classList.toggle('ring-black/[0.06]', !e.target.checked);
     renderBulkBar(m, data);
   };
 
@@ -1658,7 +1664,7 @@ async function tabSystem(m) {
         row('โดเมน', `<span class="text-ink-600">${esc(location.origin)}</span>`) +
         row(
           'พัฒนาโดย',
-          `<a href="https://www.facebook.com/profile.php?id=61591898819391" target="_blank" rel="noopener noreferrer" aria-label="Facebook ครูน้อย RAM เต็ม" class="group inline-flex items-center gap-2 rounded-full bg-pink-50/80 py-1 pl-3 pr-1.5 text-sm ring-1 ring-pink-100 transition hover:bg-white hover:shadow-sm hover:ring-pink-200"><b class="text-gradient font-bold">ครูน้อย RAM เต็ม</b><span class="grid h-6 w-6 place-items-center rounded-full bg-[#1877F2] text-white shadow-sm transition group-hover:scale-110"><svg viewBox="0 0 24 24" class="h-3.5 w-3.5 fill-current" aria-hidden="true"><path d="M13.5 21v-7.5h2.5l.4-3h-2.9V8.6c0-.9.3-1.5 1.5-1.5h1.6V4.4c-.3 0-1.2-.1-2.3-.1-2.3 0-3.8 1.4-3.8 3.9v2.3H8v3h2.5V21h3z"/></svg></span></a>`,
+          `<a href="https://www.facebook.com/profile.php?id=61591898819391" target="_blank" rel="noopener noreferrer" aria-label="Facebook ครูน้อย RAM เต็ม" class="group inline-flex items-center gap-2 rounded-full bg-ink-50 py-1 pl-3 pr-1.5 text-sm ring-1 ring-black/[0.06] transition hover:bg-white hover:shadow-sm hover:ring-black/[0.12]"><b class="text-gradient font-bold">ครูน้อย RAM เต็ม</b><span class="grid h-6 w-6 place-items-center rounded-full bg-[#1877F2] text-white shadow-sm transition group-hover:scale-110"><svg viewBox="0 0 24 24" class="h-3.5 w-3.5 fill-current" aria-hidden="true"><path d="M13.5 21v-7.5h2.5l.4-3h-2.9V8.6c0-.9.3-1.5 1.5-1.5h1.6V4.4c-.3 0-1.2-.1-2.3-.1-2.3 0-3.8 1.4-3.8 3.9v2.3H8v3h2.5V21h3z"/></svg></span></a>`,
         ),
     )}`;
 

@@ -122,13 +122,13 @@ export function toast(message, type = 'info', ms = 2800) {
     document.body.appendChild(host);
   }
   const colors = {
-    info: 'bg-ink-900 text-white',
-    success: 'bg-emerald-600 text-white',
-    warn: 'bg-amber-500 text-white',
-    error: 'bg-rose-600 text-white',
+    info: 'bg-ink-900/95 text-white ring-1 ring-white/10',
+    success: 'bg-emerald-600/95 text-white ring-1 ring-white/15',
+    warn: 'bg-amber-500/95 text-white ring-1 ring-white/15',
+    error: 'bg-rose-600/95 text-white ring-1 ring-white/15',
   };
   const el = document.createElement('div');
-  el.className = `animate-slide-up rounded-2xl px-6 py-3 text-lg font-medium shadow-2xl ${colors[type] || colors.info}`;
+  el.className = `animate-slide-up rounded-full px-5 py-2.5 text-sm font-semibold shadow-2xl backdrop-blur-xl sm:text-base ${colors[type] || colors.info}`;
   el.textContent = message;
   host.appendChild(el);
   setTimeout(() => {

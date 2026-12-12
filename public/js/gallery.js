@@ -141,14 +141,14 @@ function renderGrid() {
     grid.innerHTML = filtered
       .map(
         (it, idx) => `
-      <button type="button" data-idx="${idx}" class="group flex w-full flex-col overflow-hidden rounded-2xl bg-white/85 text-left shadow-md ring-1 ring-white/90 backdrop-blur transition duration-200 hover:-translate-y-1 hover:shadow-xl hover:shadow-pink-500/20 focus:outline-none focus:ring-2 focus:ring-pink-400">
-        <div class="relative aspect-[2/3] w-full overflow-hidden bg-gradient-to-br from-pink-50 via-fuchsia-50/70 to-purple-50 p-1.5">
-          <img src="${esc(it.thumb)}" loading="lazy" class="h-full w-full rounded-xl object-contain transition duration-500 group-hover:scale-[1.03]" alt="ภาพ #${it.seq}" />
-          <span class="chip absolute left-2.5 top-2.5 bg-ink-950/70 px-2 py-0.5 text-[11px] font-semibold text-white backdrop-blur-sm">#${it.seq}</span>
+      <button type="button" data-idx="${idx}" class="group flex w-full flex-col overflow-hidden rounded-[1.25rem] bg-white p-2 text-left shadow-[0_2px_8px_rgba(15,23,42,0.04),0_12px_28px_-14px_rgba(15,23,42,0.1)] ring-1 ring-black/[0.06] transition duration-200 hover:-translate-y-1.5 hover:shadow-[0_20px_40px_-16px_rgba(15,23,42,0.18)] focus:outline-none focus:ring-2 focus:ring-ink-900">
+        <div class="relative aspect-[2/3] w-full overflow-hidden rounded-xl bg-ink-100/85 p-1.5">
+          <img src="${esc(it.thumb)}" loading="lazy" class="h-full w-full rounded-lg object-contain transition duration-500 group-hover:scale-[1.03]" alt="ภาพ #${it.seq}" />
+          <span class="chip absolute left-2 top-2 bg-white/90 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-ink-800 shadow-sm ring-1 ring-black/[0.06] backdrop-blur-sm">#${it.seq}</span>
         </div>
-        <div class="flex items-center justify-between gap-2 px-3 py-2">
-          <b class="truncate text-xs font-semibold text-ink-800 sm:text-sm">${esc(it.nickname || `ภาพ #${it.seq}`)}</b>
-          <span class="shrink-0 text-[11px] text-ink-400">${esc(fmtTime(it.createdAt))}</span>
+        <div class="flex items-center justify-between gap-2 px-1.5 pb-0.5 pt-2">
+          <b class="truncate text-xs font-semibold text-ink-900 sm:text-sm">${esc(it.nickname || `ภาพ #${it.seq}`)}</b>
+          <span class="shrink-0 text-[11px] tabular-nums text-ink-400">${esc(fmtTime(it.createdAt))}</span>
         </div>
       </button>`,
       )

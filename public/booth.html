@@ -4,98 +4,98 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <title>AS-Booth — ตู้ถ่ายรูป</title>
-    <meta name="theme-color" content="#160b1f" />
+    <meta name="theme-color" content="#fafafc" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="preload" href="/fonts/prompt-thai-800-normal.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/css/app.css" />
   </head>
-  <body class="kiosk bg-ink-950 text-ink-900">
+  <body class="kiosk bg-[#fafafc] text-ink-900">
     <!-- จุดลับเข้าหน้า Admin: แตะมุมซ้ายบน 5 ครั้ง (หรือกด Ctrl + Shift + A) -->
     <div id="adminHotspot" class="fixed left-0 top-0 z-[150] h-24 w-24" aria-hidden="true"></div>
 
-    <!-- ═════════ 1) หน้าแรก (Attract Screen) ═════════ -->
-    <section id="screen-attract" class="screen bg-aurora-dark noise text-white">
-      <video id="attractVideo" class="absolute inset-0 h-full w-full scale-110 object-cover opacity-25 blur-2xl" muted playsinline autoplay></video>
-      <div class="blob -left-40 -top-40 h-[34rem] w-[34rem] bg-pink-500/50"></div>
-      <div class="blob -right-32 top-1/4 h-[30rem] w-[30rem] bg-purple-600/60" style="animation-delay: -6s"></div>
-      <div class="blob bottom-[-12rem] left-1/3 h-[28rem] w-[28rem] bg-fuchsia-500/40" style="animation-delay: -11s"></div>
+    <!-- ═════════ 1) หน้าแรก (Attract Screen — Minimal Korean Studio) ═════════ -->
+    <section id="screen-attract" class="screen bg-aurora bg-studio-dots text-ink-900">
+      <video id="attractVideo" class="absolute inset-0 h-full w-full scale-110 object-cover opacity-[0.06] blur-3xl" muted playsinline autoplay></video>
+      <div class="blob -left-40 -top-40 h-[36rem] w-[36rem] bg-rose-200"></div>
+      <div class="blob -right-32 top-1/4 h-[32rem] w-[32rem] bg-violet-200" style="animation-delay: -6s"></div>
+      <div class="blob bottom-[-12rem] left-1/3 h-[30rem] w-[30rem] bg-pink-200" style="animation-delay: -11s"></div>
 
       <div class="relative z-10 flex flex-1 flex-col items-center justify-center px-8 text-center">
-        <div class="lens mb-9 h-[min(25vh,15rem)] w-[min(25vh,15rem)] animate-pop-in">
-          <div class="h-full w-full overflow-hidden rounded-full bg-ink-950 ring-[6px] ring-ink-950">
+        <div class="lens mb-8 h-[min(25vh,14.5rem)] w-[min(25vh,14.5rem)] animate-pop-in">
+          <div class="h-full w-full overflow-hidden rounded-full bg-ink-950 shadow-[0_24px_60px_-20px_rgba(15,23,42,0.28)] ring-[6px] ring-white">
             <video id="attractLens" class="mirrorable h-full w-full object-cover" muted playsinline autoplay></video>
           </div>
-          <span class="chip absolute -bottom-3 left-1/2 -translate-x-1/2 bg-ink-950/85 px-3 py-1 text-xs font-bold ring-1 ring-white/20">
-            <span class="h-2 w-2 rounded-full bg-pink-500 animate-live"></span> LIVE
+          <span class="chip absolute -bottom-3 left-1/2 -translate-x-1/2 bg-white/95 px-3.5 py-1 text-xs font-bold tracking-wider text-ink-900 shadow-md ring-1 ring-black/[0.08]">
+            <span class="h-2 w-2 rounded-full bg-rose-500 animate-live"></span> LIVE
           </span>
         </div>
 
-        <div class="chip glass mb-5 px-5 py-2 text-lg text-white/90">
-          <i data-icon="sparkles" class="h-5 w-5 text-pink-300"></i>
+        <div class="chip mb-4 bg-white/90 px-4 py-1.5 text-sm font-semibold text-ink-700 shadow-sm ring-1 ring-black/[0.06] backdrop-blur-xl sm:text-base">
+          <span class="grid h-5 w-5 place-items-center rounded-full bg-ink-900 text-white"><i data-icon="camera" class="h-3 w-3"></i></span>
           <span data-text="brandName">AS-Booth</span>
         </div>
-        <h1 data-text="eventName" class="text-gradient-soft text-balance pb-2 text-[clamp(2.5rem,6vw,6.5rem)] font-extrabold leading-[1.12]">AS-Booth Photo Party</h1>
-        <p data-text="subtitle" class="mt-3 text-[clamp(1.1rem,2.2vw,2.1rem)] text-pink-100/80">ยิ้มกว้าง ๆ แล้วมาถ่ายรูปกันเถอะ!</p>
+        <h1 data-text="eventName" class="text-balance pb-1 text-[clamp(2.4rem,5.6vw,5.5rem)] font-extrabold leading-[1.1] tracking-[-0.03em] text-ink-950">AS-Booth Photo Party</h1>
+        <p data-text="subtitle" class="mt-2.5 text-[clamp(1.05rem,2vw,1.85rem)] text-ink-500">ยิ้มกว้าง ๆ แล้วมาถ่ายรูปกันเถอะ!</p>
 
-        <button id="btnStart" class="btn btn-primary btn-shimmer btn-xl mt-12 animate-pulse-ring">
-          <i data-icon="camera" class="h-12 w-12"></i>
+        <button id="btnStart" class="btn btn-primary btn-shimmer btn-xl mt-10 animate-pulse-ring">
+          <i data-icon="camera" class="h-10 w-10 sm:h-11 sm:w-11"></i>
           เริ่มถ่ายรูป
         </button>
 
-        <div class="mt-10 flex flex-wrap justify-center gap-3 text-lg text-white/80">
-          <span class="chip glass py-2 pl-2 pr-5"><b class="grid h-8 w-8 place-items-center rounded-full bg-brand-br text-sm text-white">1</b> เลือกกรอบ & ฟิลเตอร์</span>
-          <span class="chip glass py-2 pl-2 pr-5"><b class="grid h-8 w-8 place-items-center rounded-full bg-brand-br text-sm text-white">2</b> ถ่าย 3 · 2 · 1</span>
-          <span class="chip glass py-2 pl-2 pr-5"><b class="grid h-8 w-8 place-items-center rounded-full bg-brand-br text-sm text-white">3</b> ปริ้นต์ + สแกน QR</span>
+        <div class="mt-9 flex flex-wrap justify-center gap-2.5 text-sm text-ink-700 sm:text-base">
+          <span class="chip bg-white/90 py-2 pl-2 pr-4 shadow-sm ring-1 ring-black/[0.06] backdrop-blur-xl"><b class="grid h-7 w-7 place-items-center rounded-full bg-ink-900 text-xs text-white">1</b> เลือกกรอบ & ฟิลเตอร์</span>
+          <span class="chip bg-white/90 py-2 pl-2 pr-4 shadow-sm ring-1 ring-black/[0.06] backdrop-blur-xl"><b class="grid h-7 w-7 place-items-center rounded-full bg-ink-900 text-xs text-white">2</b> ถ่าย 3 · 2 · 1</span>
+          <span class="chip bg-white/90 py-2 pl-2 pr-4 shadow-sm ring-1 ring-black/[0.06] backdrop-blur-xl"><b class="grid h-7 w-7 place-items-center rounded-full bg-ink-900 text-xs text-white">3</b> ปริ้นต์ + สแกน QR</span>
         </div>
 
-        <div id="cameraError" class="mt-10 max-w-xl rounded-3xl bg-rose-500/15 p-6 text-left ring-1 ring-rose-300/40 backdrop-blur" hidden>
-          <div class="flex items-start gap-3">
-            <i data-icon="alert" class="mt-1 h-7 w-7 shrink-0 text-rose-300"></i>
+        <div id="cameraError" class="mt-8 max-w-xl rounded-3xl bg-white/95 p-6 text-left text-ink-900 shadow-xl ring-1 ring-rose-200 backdrop-blur" hidden>
+          <div class="flex items-start gap-3.5">
+            <div class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-rose-50 text-rose-500"><i data-icon="alert" class="h-6 w-6"></i></div>
             <div>
-              <b class="text-lg">กล้องยังไม่พร้อมใช้งาน</b>
-              <p id="cameraErrorMsg" class="mt-1 text-white/80"></p>
-              <div class="mt-4 flex flex-wrap gap-3">
-                <button id="btnRetryCamera" class="btn btn-glass btn-sm"><i data-icon="refresh" class="h-4 w-4"></i> ลองเปิดกล้องอีกครั้ง</button>
-                <button id="btnDemoCamera" class="btn btn-glass btn-sm"><i data-icon="sparkles" class="h-4 w-4"></i> ใช้กล้องจำลอง (ทดสอบ)</button>
+              <b class="text-base text-ink-950">กล้องยังไม่พร้อมใช้งาน</b>
+              <p id="cameraErrorMsg" class="mt-1 text-sm text-ink-600"></p>
+              <div class="mt-4 flex flex-wrap gap-2.5">
+                <button id="btnRetryCamera" class="btn btn-dark btn-sm rounded-full"><i data-icon="refresh" class="h-4 w-4"></i> ลองเปิดกล้องอีกครั้ง</button>
+                <button id="btnDemoCamera" class="btn btn-secondary btn-sm rounded-full"><i data-icon="sparkles" class="h-4 w-4 text-rose-500"></i> ใช้กล้องจำลอง (ทดสอบ)</button>
               </div>
             </div>
           </div>
         </div>
       </div>
 
-      <footer class="relative z-10 flex items-center justify-between gap-4 px-8 pb-6 text-sm text-white/70">
+      <footer class="relative z-10 flex items-center justify-between gap-4 px-8 pb-6 text-sm">
         <div id="statusBar" class="flex flex-wrap items-center gap-2"></div>
-        <div id="clock" class="chip glass font-medium tabular-nums"></div>
+        <div id="clock" class="chip bg-white/90 font-semibold tabular-nums text-ink-700 shadow-sm ring-1 ring-black/[0.06] backdrop-blur-xl"></div>
       </footer>
     </section>
 
     <!-- ═════════ 2) ระบุตัวตน (Optional Check-in) ═════════ -->
     <section id="screen-checkin" class="screen bg-aurora" hidden>
       <header class="flex items-center justify-between gap-4 px-8 py-5">
-        <button class="btn btn-secondary btn-md" data-action="home"><i data-icon="home" class="h-6 w-6"></i> หน้าแรก</button>
+        <button class="btn btn-secondary btn-md rounded-full" data-action="home"><i data-icon="home" class="h-5 w-5"></i> หน้าแรก</button>
         <nav class="steps" data-current="checkin"></nav>
-        <button id="btnToggleOsk" class="btn btn-secondary btn-md"><i data-icon="keyboard" class="h-6 w-6"></i> แป้นพิมพ์</button>
+        <button id="btnToggleOsk" class="btn btn-secondary btn-md rounded-full"><i data-icon="keyboard" class="h-5 w-5"></i> แป้นพิมพ์</button>
       </header>
 
       <main class="flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-8 pb-2">
         <div class="card w-full max-w-4xl p-[min(2.25rem,3.2vh)] animate-slide-up">
           <div class="flex items-center gap-5">
-            <div class="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-brand-br text-white shadow-lg shadow-pink-500/30"><i data-icon="user" class="h-9 w-9"></i></div>
+            <div class="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-ink-900 text-white shadow-md"><i data-icon="user" class="h-7 w-7"></i></div>
             <div>
-              <h2 class="text-3xl font-bold">สวัสดี! <span class="text-gradient">คุณคือใครเอ่ย?</span></h2>
-              <p class="text-lg text-ink-500">กรอก <b class="text-ink-700">ชื่อเล่น หรือ ห้อง/แผนก</b> สั้น ๆ (ไม่บังคับ — กดข้ามได้เลย)</p>
+              <h2 class="text-2xl font-extrabold tracking-tight text-ink-950 sm:text-3xl">สวัสดี! <span class="text-gradient">คุณคือใครเอ่ย?</span></h2>
+              <p class="mt-0.5 text-base text-ink-500 sm:text-lg">กรอก <b class="text-ink-800">ชื่อเล่น หรือ ห้อง/แผนก</b> สั้น ๆ (ไม่บังคับ — กดข้ามได้เลย)</p>
             </div>
           </div>
           <input id="nicknameInput" type="text" maxlength="30" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="next"
             placeholder="เช่น น้องมายด์ · ม.5/2 · ฝ่ายบัญชี"
-            class="mt-6 h-20 w-full rounded-2xl border-2 border-pink-100 bg-white px-6 text-3xl font-medium text-ink-900 outline-none transition placeholder:text-ink-300 focus:border-pink-400 focus:ring-8 focus:ring-pink-500/10" />
-          <label class="mt-5 flex cursor-pointer items-center justify-between gap-6 rounded-2xl bg-gradient-to-r from-pink-50 to-purple-50 px-6 py-4 ring-1 ring-pink-100">
+            class="mt-6 h-20 w-full rounded-2xl border border-ink-200 bg-ink-50/80 px-6 text-3xl font-medium text-ink-950 outline-none transition placeholder:text-ink-300 focus:border-ink-900 focus:bg-white focus:ring-8 focus:ring-ink-900/[0.06]" />
+          <label class="mt-5 flex cursor-pointer items-center justify-between gap-6 rounded-2xl bg-ink-50/90 px-6 py-4 ring-1 ring-black/[0.06]">
             <span class="flex items-center gap-4">
-              <span class="grid h-12 w-12 place-items-center rounded-xl bg-white text-pink-500 shadow-sm"><i data-icon="monitor" class="h-7 w-7"></i></span>
+              <span class="grid h-12 w-12 place-items-center rounded-xl bg-white text-ink-800 shadow-sm ring-1 ring-black/[0.05]"><i data-icon="monitor" class="h-6 w-6"></i></span>
               <span>
-                <b class="block text-xl">แสดงภาพบนจอประชาสัมพันธ์</b>
-                <span class="text-ink-500">ให้ทุกคนในงานเห็นภาพของคุณบนจอใหญ่</span>
+                <b class="block text-lg font-bold text-ink-950 sm:text-xl">แสดงภาพบนจอประชาสัมพันธ์</b>
+                <span class="text-sm text-ink-500 sm:text-base">ให้ทุกคนในงานเห็นภาพของคุณบนจอใหญ่</span>
               </span>
             </span>
             <input id="showOnDisplayInput" type="checkbox" class="switch switch-lg" checked />
@@ -105,47 +105,45 @@
       </main>
 
       <footer class="flex items-center justify-center gap-4 px-8 py-6">
-        <button id="btnSkipCheckin" class="btn btn-secondary btn-lg min-w-[12rem]">ข้าม</button>
-        <button id="btnNextCheckin" class="btn btn-primary btn-lg min-w-[18rem]">ถัดไป <i data-icon="right" class="h-8 w-8"></i></button>
+        <button id="btnSkipCheckin" class="btn btn-secondary btn-lg min-w-[12rem] rounded-full">ข้าม</button>
+        <button id="btnNextCheckin" class="btn btn-primary btn-lg min-w-[18rem] rounded-full">ถัดไป <i data-icon="right" class="h-7 w-7"></i></button>
       </footer>
     </section>
 
     <!-- ═════════ 3) เลือกกรอบรูป & ฟิลเตอร์ ═════════ -->
     <section id="screen-select" class="screen bg-aurora" hidden>
       <header class="flex items-center justify-between gap-4 px-8 py-5">
-        <button class="btn btn-secondary btn-md" data-action="back-select"><i data-icon="left" class="h-6 w-6"></i> ย้อนกลับ</button>
+        <button class="btn btn-secondary btn-md rounded-full" data-action="back-select"><i data-icon="left" class="h-5 w-5"></i> ย้อนกลับ</button>
         <nav class="steps" data-current="select"></nav>
         <div class="w-[9rem]"></div>
       </header>
 
       <main class="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] gap-7 px-8 pb-2 portrait:grid-cols-1 portrait:grid-rows-[minmax(0,1fr)_auto]">
-        <div class="gradient-ring min-h-0 rounded-[2.2rem] shadow-2xl shadow-pink-500/20">
-          <div class="relative h-full overflow-hidden rounded-[2rem] bg-ink-950">
-            <video id="selectVideo" class="mirrorable absolute inset-0 h-full w-full object-cover" muted playsinline autoplay></video>
-            <div id="selectFilterTint" class="pointer-events-none absolute inset-0" aria-hidden="true"></div>
-            <div id="selectFilterMatte" class="pointer-events-none absolute inset-0" aria-hidden="true"></div>
-            <div id="selectFilterVig" class="pointer-events-none absolute inset-0" aria-hidden="true"></div>
-            <div class="chip absolute left-4 top-4 bg-ink-950/60 text-white backdrop-blur"><span class="h-2.5 w-2.5 rounded-full bg-pink-500 animate-live"></span> LIVE พรีวิว</div>
-            <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink-950/95 via-ink-950/65 to-transparent px-4 pb-4 pt-14">
-              <div class="mb-2.5 flex items-center justify-between gap-2">
-                <p class="flex items-center gap-2 text-sm font-medium text-white/95 sm:text-base">
-                  <i data-icon="palette" class="h-5 w-5 text-pink-300"></i>
-                  เลือกฟิลเตอร์
-                  <span id="filterActiveName" class="rounded-full bg-pink-500/25 px-2.5 py-0.5 text-xs font-semibold text-pink-200 ring-1 ring-pink-300/30"></span>
-                </p>
-                <div class="flex items-center gap-1.5">
-                  <button type="button" id="btnFilterPrev" class="grid h-8 w-8 place-items-center rounded-full bg-white/15 text-white ring-1 ring-white/20 backdrop-blur transition hover:bg-white/25 active:scale-95" aria-label="เลื่อนฟิลเตอร์ซ้าย"><i data-icon="left" class="h-4 w-4"></i></button>
-                  <button type="button" id="btnFilterNext" class="grid h-8 w-8 place-items-center rounded-full bg-white/15 text-white ring-1 ring-white/20 backdrop-blur transition hover:bg-white/25 active:scale-95" aria-label="เลื่อนฟิลเตอร์ขวา"><i data-icon="right" class="h-4 w-4"></i></button>
-                </div>
+        <div class="relative min-h-0 overflow-hidden rounded-[2rem] bg-ink-950 shadow-[0_28px_64px_-22px_rgba(15,23,42,0.3)] ring-1 ring-black/10">
+          <video id="selectVideo" class="mirrorable absolute inset-0 h-full w-full object-cover" muted playsinline autoplay></video>
+          <div id="selectFilterTint" class="pointer-events-none absolute inset-0" aria-hidden="true"></div>
+          <div id="selectFilterMatte" class="pointer-events-none absolute inset-0" aria-hidden="true"></div>
+          <div id="selectFilterVig" class="pointer-events-none absolute inset-0" aria-hidden="true"></div>
+          <div class="chip absolute left-4 top-4 bg-black/55 px-3.5 py-1.5 text-xs font-semibold text-white ring-1 ring-white/15 backdrop-blur-xl"><span class="h-2 w-2 rounded-full bg-rose-500 animate-live"></span> LIVE พรีวิว</div>
+          <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/60 to-transparent px-4 pb-4 pt-14">
+            <div class="mb-2.5 flex items-center justify-between gap-2">
+              <p class="flex items-center gap-2 text-sm font-medium text-white/95 sm:text-base">
+                <i data-icon="palette" class="h-4 w-4 text-rose-300"></i>
+                เลือกฟิลเตอร์
+                <span id="filterActiveName" class="rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-semibold text-white ring-1 ring-white/20 backdrop-blur"></span>
+              </p>
+              <div class="flex items-center gap-1.5">
+                <button type="button" id="btnFilterPrev" class="grid h-8 w-8 place-items-center rounded-full bg-white/15 text-white ring-1 ring-white/20 backdrop-blur transition hover:bg-white/25 active:scale-95" aria-label="เลื่อนฟิลเตอร์ซ้าย"><i data-icon="left" class="h-4 w-4"></i></button>
+                <button type="button" id="btnFilterNext" class="grid h-8 w-8 place-items-center rounded-full bg-white/15 text-white ring-1 ring-white/20 backdrop-blur transition hover:bg-white/25 active:scale-95" aria-label="เลื่อนฟิลเตอร์ขวา"><i data-icon="right" class="h-4 w-4"></i></button>
               </div>
-              <div id="filterList" class="scrollbar-thin flex gap-2.5 overflow-x-auto pb-1.5"></div>
             </div>
+            <div id="filterList" class="scrollbar-thin flex gap-2.5 overflow-x-auto pb-1.5"></div>
           </div>
         </div>
 
         <div class="flex min-h-0 flex-col">
-          <h2 class="mb-3 flex items-center gap-3 text-2xl font-bold">
-            <span class="grid h-10 w-10 place-items-center rounded-xl bg-brand-br text-white shadow-md shadow-pink-500/30"><i data-icon="grid" class="h-6 w-6"></i></span>
+          <h2 class="mb-3 flex items-center gap-3 text-xl font-extrabold tracking-tight text-ink-950 sm:text-2xl">
+            <span class="grid h-9 w-9 place-items-center rounded-xl bg-ink-900 text-white shadow-sm"><i data-icon="grid" class="h-5 w-5"></i></span>
             เลือกกรอบรูป
           </h2>
           <div id="templateList" class="scrollbar-thin grid min-h-0 grid-cols-[repeat(auto-fill,minmax(12.5rem,1fr))] content-start gap-4 overflow-y-auto p-1 pb-3"></div>
@@ -153,33 +151,31 @@
       </main>
 
       <footer class="flex items-center justify-between gap-4 px-8 py-5">
-        <div id="selectSummary" class="chip bg-white/70 px-5 py-2.5 text-base text-ink-600 ring-1 ring-white/80 backdrop-blur"></div>
-        <button id="btnBeginCapture" class="btn btn-primary btn-lg min-w-[20rem]"><i data-icon="camera" class="h-8 w-8"></i> เริ่มถ่ายเลย!</button>
+        <div id="selectSummary" class="chip bg-white/90 px-5 py-2.5 text-sm text-ink-600 shadow-sm ring-1 ring-black/[0.06] backdrop-blur-xl sm:text-base"></div>
+        <button id="btnBeginCapture" class="btn btn-primary btn-lg min-w-[20rem] rounded-full"><i data-icon="camera" class="h-7 w-7"></i> เริ่มถ่ายเลย!</button>
       </footer>
     </section>
 
-    <!-- ═════════ 4) ถ่ายภาพ (Capture Flow) ═════════ -->
+    <!-- ═════════ 4) ถ่ายภาพ (Capture Studio — Neutral Dark เพื่อคุมแสงแฟลช) ═════════ -->
     <section id="screen-capture" class="screen bg-aurora-dark text-white" hidden>
       <div class="flex min-h-0 flex-1 gap-6 p-6">
         <div id="captureArea" class="relative grid min-w-0 flex-1 place-items-center">
-          <div id="captureStage" class="relative rounded-[2.2rem] bg-gradient-to-br from-pink-400 via-fuchsia-500 to-purple-600 p-[4px] shadow-[0_0_90px_-10px_rgba(236,72,153,.6)]">
-            <div class="relative h-full w-full overflow-hidden rounded-[2rem] bg-ink-950">
-              <video id="captureVideo" class="mirrorable absolute inset-0 h-full w-full object-cover" muted playsinline autoplay></video>
-              <div id="captureFilterTint" class="pointer-events-none absolute inset-0" aria-hidden="true"></div>
-              <div id="captureFilterMatte" class="pointer-events-none absolute inset-0" aria-hidden="true"></div>
-              <div id="captureFilterVig" class="pointer-events-none absolute inset-0" aria-hidden="true"></div>
-              <div class="pointer-events-none absolute inset-0 grid place-items-center">
-                <span id="countdownNum" class="countdown-num text-[min(42vh,24rem)] font-extrabold leading-none"></span>
-              </div>
-              <div id="shotBadge" class="chip absolute left-5 top-5 bg-ink-950/60 px-5 py-2 text-xl text-white backdrop-blur">ภาพที่ 1/4</div>
-              <div id="getReady" class="absolute inset-x-0 bottom-6 px-6 text-center text-[clamp(1.25rem,2.6vw,2.5rem)] font-bold drop-shadow-[0_2px_12px_rgba(0,0,0,.8)]"></div>
+          <div id="captureStage" class="relative overflow-hidden rounded-[2rem] bg-ink-950 shadow-[0_32px_90px_rgba(0,0,0,0.75)] ring-1 ring-white/15">
+            <video id="captureVideo" class="mirrorable absolute inset-0 h-full w-full object-cover" muted playsinline autoplay></video>
+            <div id="captureFilterTint" class="pointer-events-none absolute inset-0" aria-hidden="true"></div>
+            <div id="captureFilterMatte" class="pointer-events-none absolute inset-0" aria-hidden="true"></div>
+            <div id="captureFilterVig" class="pointer-events-none absolute inset-0" aria-hidden="true"></div>
+            <div class="pointer-events-none absolute inset-0 grid place-items-center">
+              <span id="countdownNum" class="countdown-num text-[min(42vh,24rem)] font-extrabold leading-none"></span>
             </div>
+            <div id="shotBadge" class="chip absolute left-5 top-5 bg-black/55 px-5 py-2 text-lg font-semibold text-white ring-1 ring-white/15 backdrop-blur-xl">ภาพที่ 1/4</div>
+            <div id="getReady" class="absolute inset-x-0 bottom-6 px-6 text-center text-[clamp(1.25rem,2.6vw,2.4rem)] font-bold drop-shadow-[0_4px_16px_rgba(0,0,0,.75)]"></div>
           </div>
         </div>
-        <aside class="glass flex w-[min(20vw,18rem)] flex-col rounded-3xl p-4">
-          <h3 class="mb-3 flex items-center gap-2 text-lg font-semibold text-white/85"><i data-icon="image" class="h-5 w-5 text-pink-300"></i> ภาพที่ถ่ายแล้ว</h3>
+        <aside class="flex w-[min(20vw,17.5rem)] flex-col rounded-[1.75rem] bg-white/[0.06] p-4 ring-1 ring-white/15 backdrop-blur-2xl">
+          <h3 class="mb-3 flex items-center gap-2 text-base font-semibold text-white/90"><i data-icon="image" class="h-4 w-4 text-rose-300"></i> ภาพที่ถ่ายแล้ว</h3>
           <div id="shotList" class="scrollbar-thin flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-1"></div>
-          <button id="btnCancelCapture" class="btn btn-glass btn-md mt-4"><i data-icon="x" class="h-6 w-6"></i> ยกเลิก</button>
+          <button id="btnCancelCapture" class="btn btn-glass btn-md mt-4 rounded-full"><i data-icon="x" class="h-5 w-5"></i> ยกเลิก</button>
         </aside>
       </div>
     </section>
@@ -192,45 +188,43 @@
 
       <main class="flex min-h-0 flex-1 gap-8 px-8 pb-6 portrait:flex-col">
         <div class="grid min-h-0 min-w-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] place-items-center p-3">
-          <img id="resultImg" alt="ภาพของคุณ" class="max-h-full max-w-full rounded-xl bg-white object-contain shadow-[0_40px_90px_-30px_rgba(147,51,234,.6)] ring-[10px] ring-white" />
+          <img id="resultImg" alt="ภาพของคุณ" class="max-h-full max-w-full rounded-[1.15rem] bg-white object-contain shadow-[0_36px_84px_-24px_rgba(15,23,42,0.28)] ring-[10px] ring-white" />
         </div>
 
-        <aside class="scrollbar-thin flex w-[min(34vw,30rem)] shrink-0 flex-col gap-4 overflow-y-auto p-1 portrait:w-full">
+        <aside class="scrollbar-thin flex w-[min(34vw,29rem)] shrink-0 flex-col gap-4 overflow-y-auto p-1 portrait:w-full">
           <div id="qrCard" class="card flex flex-col items-center p-6 text-center">
-            <h3 class="flex items-center gap-3 text-2xl font-bold">
-              <span class="grid h-10 w-10 place-items-center rounded-xl bg-brand-br text-white shadow-md shadow-pink-500/30"><i data-icon="scan" class="h-6 w-6"></i></span>
+            <h3 class="flex items-center gap-2.5 text-xl font-bold tracking-tight text-ink-950">
+              <span class="grid h-9 w-9 place-items-center rounded-xl bg-ink-900 text-white"><i data-icon="scan" class="h-5 w-5"></i></span>
               สแกนรับไฟล์ภาพ
             </h3>
-            <div class="gradient-ring mt-4 rounded-3xl">
-              <div class="rounded-[1.35rem] bg-white p-3">
-                <canvas id="qrCanvas" class="block h-[min(24vh,15rem)] w-[min(24vh,15rem)]"></canvas>
-              </div>
+            <div class="mt-4 rounded-2xl bg-white p-3 shadow-sm ring-1 ring-black/[0.08]">
+              <canvas id="qrCanvas" class="block h-[min(24vh,14.5rem)] w-[min(24vh,14.5rem)]"></canvas>
             </div>
-            <div id="uploadStatus" class="mt-4 min-h-[3rem] text-base leading-snug"></div>
+            <div id="uploadStatus" class="mt-4 min-h-[2.75rem] text-sm leading-snug sm:text-base"></div>
           </div>
 
           <div id="printCard" class="card p-6">
             <div class="flex items-center justify-between gap-3">
-              <h3 class="flex items-center gap-2 text-xl font-bold"><i data-icon="printer" class="h-6 w-6 text-pink-500"></i> ปริ้นต์ภาพ</h3>
-              <div id="copiesToggle" class="flex rounded-xl bg-pink-50 p-1 ring-1 ring-pink-100">
-                <button data-copies="1" class="rounded-lg px-4 py-2 text-lg font-semibold transition">1 ใบ</button>
-                <button data-copies="2" class="rounded-lg px-4 py-2 text-lg font-semibold transition">2 ใบ</button>
+              <h3 class="flex items-center gap-2 text-lg font-bold text-ink-950"><i data-icon="printer" class="h-5 w-5 text-ink-700"></i> ปริ้นต์ภาพ</h3>
+              <div id="copiesToggle" class="flex rounded-full bg-ink-100 p-1 ring-1 ring-black/[0.05]">
+                <button data-copies="1" class="rounded-full px-4 py-1.5 text-base font-semibold transition">1 ใบ</button>
+                <button data-copies="2" class="rounded-full px-4 py-1.5 text-base font-semibold transition">2 ใบ</button>
               </div>
             </div>
-            <div id="autoPrintBar" class="mt-4 overflow-hidden rounded-xl bg-pink-50 ring-1 ring-pink-200" hidden>
-              <p class="px-4 pt-3 text-pink-800">จะปริ้นต์อัตโนมัติใน <b id="autoPrintSec">5</b> วินาที…</p>
-              <div class="mt-2 h-1.5 bg-pink-100"><div id="autoPrintProgress" class="progress-bar h-full bg-brand"></div></div>
+            <div id="autoPrintBar" class="mt-4 overflow-hidden rounded-2xl bg-ink-50 ring-1 ring-black/[0.06]" hidden>
+              <p class="px-4 pt-3 text-sm font-medium text-ink-700">จะปริ้นต์อัตโนมัติใน <b id="autoPrintSec" class="text-rose-600">5</b> วินาที…</p>
+              <div class="mt-2 h-1.5 bg-ink-200/70"><div id="autoPrintProgress" class="progress-bar h-full bg-brand"></div></div>
             </div>
-            <button id="btnPrint" class="btn btn-primary btn-lg mt-4 w-full"><i data-icon="printer" class="h-8 w-8"></i> ปริ้นต์เลย</button>
-            <p id="printStatus" class="mt-2 min-h-[1.5rem] text-center text-ink-500"></p>
-            <p id="printHint" class="mt-1 flex items-center justify-center gap-2 rounded-xl bg-pink-50 px-3 py-2 text-sm text-pink-700 ring-1 ring-pink-100" hidden>
-              <i data-icon="printer" class="h-4 w-4 shrink-0"></i> Photo Strip 2x6 — ได้ 2 แถบต่อ 1 ใบ ตัดตามเส้นประแบ่งกันได้
+            <button id="btnPrint" class="btn btn-primary btn-lg mt-4 w-full rounded-full"><i data-icon="printer" class="h-7 w-7"></i> ปริ้นต์เลย</button>
+            <p id="printStatus" class="mt-2 min-h-[1.5rem] text-center text-sm text-ink-500"></p>
+            <p id="printHint" class="mt-1 flex items-center justify-center gap-2 rounded-xl bg-ink-50 px-3 py-2 text-xs text-ink-600 ring-1 ring-black/[0.05]" hidden>
+              <i data-icon="printer" class="h-4 w-4 shrink-0 text-ink-500"></i> Photo Strip 2x6 — ได้ 2 แถบต่อ 1 ใบ ตัดตามเส้นประแบ่งกันได้
             </p>
           </div>
 
           <div class="mt-auto grid grid-cols-2 gap-3">
-            <button id="btnRetake" class="btn btn-secondary btn-lg"><i data-icon="refresh" class="h-7 w-7"></i> ถ่ายใหม่</button>
-            <button id="btnDone" class="btn btn-dark btn-lg"><i data-icon="check" class="h-7 w-7"></i> เสร็จสิ้น</button>
+            <button id="btnRetake" class="btn btn-secondary btn-lg rounded-full"><i data-icon="refresh" class="h-6 w-6"></i> ถ่ายใหม่</button>
+            <button id="btnDone" class="btn btn-dark btn-lg rounded-full"><i data-icon="check" class="h-6 w-6"></i> เสร็จสิ้น</button>
           </div>
           <button id="btnSaveLocal" class="btn btn-ghost btn-sm text-ink-500"><i data-icon="download" class="h-4 w-4"></i> บันทึกไฟล์ลงเครื่องนี้</button>
         </aside>
@@ -238,10 +232,10 @@
     </section>
 
     <!-- กำลังประมวลผล -->
-    <div id="processing" class="fixed inset-0 z-[120] grid place-items-center bg-ink-950/75 text-white backdrop-blur-md" hidden>
+    <div id="processing" class="fixed inset-0 z-[120] grid place-items-center bg-white/85 text-ink-950 backdrop-blur-2xl" hidden>
       <div class="flex flex-col items-center gap-6 animate-pop-in">
-        <span class="lens h-24 w-24"><span class="h-full w-full rounded-full bg-ink-950"></span></span>
-        <p class="text-gradient-soft text-3xl font-bold">กำลังสร้างภาพของคุณ…</p>
+        <span class="lens h-24 w-24"><span class="h-full w-full rounded-full bg-white"></span></span>
+        <p class="text-2xl font-bold tracking-tight text-ink-900">กำลังสร้างภาพของคุณ…</p>
       </div>
     </div>
 
@@ -250,9 +244,9 @@
 
     <!-- เตือนก่อนกลับหน้าแรกอัตโนมัติ -->
     <div id="idleWarn" class="fixed bottom-6 left-1/2 z-[140] -translate-x-1/2 animate-slide-up" hidden>
-      <div class="flex items-center gap-4 rounded-full bg-ink-900/90 py-3 pl-6 pr-3 text-lg text-white shadow-2xl ring-1 ring-white/10 backdrop-blur">
-        <span>ไม่มีการใช้งาน — จะกลับหน้าแรกใน <b id="idleSec" class="tabular-nums text-pink-300">10</b> วินาที</span>
-        <button class="btn btn-primary btn-sm" data-action="stay">อยู่ต่อ</button>
+      <div class="flex items-center gap-4 rounded-full bg-ink-900/95 py-2.5 pl-6 pr-2.5 text-base text-white shadow-2xl ring-1 ring-white/10 backdrop-blur-xl">
+        <span>ไม่มีการใช้งาน — จะกลับหน้าแรกใน <b id="idleSec" class="tabular-nums text-rose-300">10</b> วินาที</span>
+        <button class="btn btn-primary btn-sm rounded-full" data-action="stay">อยู่ต่อ</button>
       </div>
     </div>
 
