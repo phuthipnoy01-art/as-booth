@@ -1,4 +1,5 @@
 // ───── หน้าดาวน์โหลด / แชร์ / พิมพ์ภาพ (/view?id=...) ─────
+import { composeStripPrintCanvas } from './compositor.js';
 import { hydrateIcons, icon } from './icons.js';
 import { printImage } from './print.js';
 import { getSettings, setSetting } from './settings.js';
@@ -130,33 +131,12 @@ async function share() {
   }
 }
 
-/** ถ้าเป็นแถบ Photo Strip 2x6 เดี่ยว → วางคู่ 2 แถบบนกระดาษ 4x6 พร้อมเส้นประตัดกลางเหมือนตอนปริ้นต์หน้าตู้ */
-async function buildPrintableUrl(img, cutLine = true) {
+/** ถ้าเป็นแถบ Photo Strip 2x6 เดี่ยว → วางคู่ 2 แถบบนกระดาษ 4x6 พร้อมเว้นขอบขาวตรงกลางและเส้นประตัดกลาง */
+async function buildPrintableUrl(img, { cutLine = true, stripGapMm = 4 } = {}) {
   const w = img.naturalWidth;
   const h = img.naturalHeight;
-  if (!w || !h) return { url: img.src, revoke: false };
-  if (w / h >= 0.5) return { url: img.src, revoke: false };
-
-  const cv = document.createElement('canvas');
-  cv.width = w * 2;
-  cv.height = h;
-  const c = cv.getContext('2d');
-  c.fillStyle = '#ffffff';
-  c.fillRect(0, 0, cv.width, cv.height);
-  c.drawImage(img, 0, 0, w, h);
-  c.drawImage(img, w, 0, w, h);
-  if (cutLine) {
-    const k = cv.width / 1200;
-    c.save();
-    c.strokeStyle = '#c8c8c8';
-    c.lineWidth = Math.max(1, 2 * k);
-    c.setLineDash([18 * k, 14 * k]);
-    c.beginPath();
-    c.moveTo(w, 0);
-    c.lineTo(w, h);
-    c.stroke();
-    c.restore();
-  }
+  if (!w || !h || w / h >= 0.5) return { url: img.src, revoke: false };
+  const cv = composeStripPrintCanvas(img, { cutLine, stripGapMm });
   const blob = await canvasToBlob(cv, 'image/jpeg', 0.94);
   return { url: URL.createObjectURL(blob), revoke: true };
 }
@@ -173,7 +153,7 @@ async function doPrint() {
   let built = null;
   try {
     const p = getSettings().print;
-    built = await buildPrintableUrl(img, p.stripCutLine !== false);
+    built = await buildPrintableUrl(img, { cutLine: p.stripCutLine !== false, stripGapMm: p.stripGapMm });
     await printImage(built.url, { ...p, copies: printCopies });
   } catch (err) {
     toast(`สั่งพิมพ์ไม่สำเร็จ: ${err.message}`, 'error', 4000);

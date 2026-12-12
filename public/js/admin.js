@@ -6,7 +6,7 @@ import QRCode from './vendor/qrcode.mjs';
 import { CANVAS_H, CANVAS_W, FILTERS, SLOT_PRESETS, STRIP_W } from './layouts.js';
 import { DEFAULT_SETTINGS, getPath, getSettings, replaceSettings, resetSettings, setSetting } from './settings.js';
 import { deleteCloudTemplate, deleteCustomTemplate, saveCloudTemplate, saveCustomTemplate } from './templates.js';
-import { composeSheet, makePlaceholder, renderTemplatePreview, roundRectPath } from './compositor.js';
+import { composeSheet, makePlaceholder, makePrintCanvas, renderTemplatePreview, roundRectPath } from './compositor.js';
 import * as camera from './camera.js';
 import { imageBoxMm, printImage, printTestBorder } from './print.js';
 import { icon } from './icons.js';
@@ -1017,6 +1017,7 @@ function tabPrint(m) {
             row('Print Scale', range('print.scale', 85, 100, 1, '%')) +
             row('Offset X', range('print.offsetXmm', -15, 15, 0.5, 'mm'), 'ค่าบวก = เลื่อนไปทางขวา') +
             row('Offset Y', range('print.offsetYmm', -15, 15, 0.5, 'mm'), 'ค่าบวก = เลื่อนลง') +
+            row('เว้นขอบขาวตรงกลางสำหรับตัด (Strip 2x6)', range('print.stripGapMm', 0, 10, 0.5, 'mm'), 'ช่องว่างสีขาวระหว่าง 2 แถบ (เริ่มต้น 4 mm) ช่วยให้ตัดแบ่งได้ง่ายโดยไม่กินขอบลาย') +
             row('เส้นประตัดกลาง (Photo Strip 2x6)', sw('print.stripCutLine'), 'แสดงเฉพาะตอนปริ้นต์ ไม่อยู่ในไฟล์ดิจิทัล'),
         )}
         ${section(
@@ -1056,7 +1057,8 @@ function tabPrint(m) {
       tpl.slots.map((s, i) => makePlaceholder(s.w, s.h, i)),
       { drawText: S().templates.drawText, eventName: S().eventName, brandName: S().brandName },
     );
-    printImage(sheet.toDataURL('image/jpeg', 0.92), { ...S().print, copies: 1 });
+    const printable = makePrintCanvas(sheet, tpl, { cutLine: S().print.stripCutLine, stripGapMm: S().print.stripGapMm });
+    printImage(printable.toDataURL('image/jpeg', 0.92), { ...S().print, copies: 1 });
   });
 }
 

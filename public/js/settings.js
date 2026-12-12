@@ -45,6 +45,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
     offsetXmm: 0,
     offsetYmm: 0,
     stripCutLine: true,
+    stripGapMm: 4, // เว้นขอบขาวตรงกลางระหว่าง 2 แถบ (mm) สำหรับตัดแบ่ง
     autoPrint: false,
     autoPrintDelay: 5,
     copies: 1,

@@ -526,8 +526,11 @@ async function finishCapture() {
     // ไฟล์ดิจิทัล: 4x6 = 2400x3600 (หรือ 1200x1800) · Photo Strip = แถบเดี่ยว 2x6 ตามการตั้งค่า
     const isStripSingle = !!(sheet.strip && s.delivery.stripSingle !== false);
     const digital = isStripSingle ? sheet.strip : sheet;
-    // ภาพปริ้นต์: กระดาษ 4x6 เสมอ (Strip วางคู่ 2 แถบ + เส้นประตัดกลาง) — ใช้ในเครื่องเท่านั้น ไม่ได้อัปโหลด
-    const printCanvas = makePrintCanvas(sheet, tpl, { cutLine: s.print.stripCutLine });
+    // ภาพปริ้นต์: กระดาษ 4x6 เสมอ (Strip วางคู่ 2 แถบ + เว้นขอบขาวตรงกลาง + เส้นประตัดกลาง) — ใช้ในเครื่องเท่านั้น ไม่ได้อัปโหลด
+    const printCanvas = makePrintCanvas(sheet, tpl, {
+      cutLine: s.print.stripCutLine,
+      stripGapMm: s.print.stripGapMm,
+    });
     const useWebp = s.delivery.format === 'webp';
     const mime = useWebp ? 'image/webp' : 'image/jpeg';
     const qMode = s.delivery.quality || 'high';

@@ -266,23 +266,57 @@ export function sharpenCanvas(canvas, amount = 0.22) {
   return canvas;
 }
 
-/** ภาพสำหรับปริ้นต์: เหมือนไฟล์ดิจิทัล + เส้นประตัดกลาง (เฉพาะ Photo Strip และเมื่อเปิดใช้) */
-export function makePrintCanvas(sheet, tpl, { cutLine = true } = {}) {
-  if (tpl.kind !== 'strip' || !cutLine) return sheet;
-  const c = newCanvas(sheet.width, sheet.height);
+/**
+ * วางแถบ Photo Strip 2x6 เดี่ยวเป็น 2 แถบคู่บนแผ่น 4x6 สำหรับปริ้นต์
+ * - stripGapMm > 0: เว้นช่องว่างสีขาวตรงกลาง (เช่น 4 mm) พร้อมรักษาสัดส่วน 1:3 ของแต่ละแถบไม่ให้ภาพบีบ
+ * - cutLine: วาดเส้นประบาง ๆ กลางช่องขาวเพื่อใช้เป็นแนวตัดแบ่ง
+ */
+export function composeStripPrintCanvas(stripSrc, { cutLine = true, stripGapMm = 4 } = {}) {
+  const { w: sw, h: sh } = sizeOf(stripSrc);
+  const cw = sw * 2;
+  const ch = sh;
+  const c = newCanvas(cw, ch);
   const ctx = c.getContext('2d');
-  ctx.drawImage(sheet, 0, 0);
-  const k = c.width / CANVAS_W; // รองรับภาพความละเอียด 2 เท่า
-  ctx.save();
-  ctx.strokeStyle = '#c8c8c8';
-  ctx.lineWidth = 2 * k;
-  ctx.setLineDash([18 * k, 14 * k]);
-  ctx.beginPath();
-  ctx.moveTo(c.width / 2, 0);
-  ctx.lineTo(c.width / 2, c.height);
-  ctx.stroke();
-  ctx.restore();
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, cw, ch);
+
+  const gapMm = Math.max(0, Math.min(12, Number(stripGapMm ?? 4) || 0));
+  // พื้นที่ภาพ 4x6 ที่พิมพ์จริงกว้าง ~93.6 mm (ขอบปลอดภัย 4 mm) → แปลง mm เป็นพิกเซลบนแคนวาส
+  const gapPx = Math.round((gapMm / 94) * cw);
+  const slotW = (cw - gapPx) / 2;
+  const slotH = (slotW * sh) / sw;
+  const topY = (ch - slotH) / 2;
+
+  ctx.drawImage(stripSrc, 0, topY, slotW, slotH);
+  ctx.drawImage(stripSrc, cw - slotW, topY, slotW, slotH);
+
+  if (cutLine) {
+    const k = cw / CANVAS_W; // รองรับภาพความละเอียด 2 เท่า
+    ctx.save();
+    ctx.strokeStyle = '#b8b8b8';
+    ctx.lineWidth = Math.max(1, 2 * k);
+    ctx.setLineDash([18 * k, 14 * k]);
+    ctx.beginPath();
+    ctx.moveTo(cw / 2, 0);
+    ctx.lineTo(cw / 2, ch);
+    ctx.stroke();
+    ctx.restore();
+  }
   return c;
+}
+
+/** ภาพสำหรับปริ้นต์: เหมือนไฟล์ดิจิทัล + เว้นขอบขาวตรงกลางและเส้นประตัดกลาง (เฉพาะ Photo Strip) */
+export function makePrintCanvas(sheet, tpl, { cutLine = true, stripGapMm = 4 } = {}) {
+  if (tpl.kind !== 'strip') return sheet;
+  const gapMm = Math.max(0, Math.min(12, Number(stripGapMm ?? 4) || 0));
+  if (!cutLine && gapMm === 0) return sheet;
+  if (sheet.strip) return composeStripPrintCanvas(sheet.strip, { cutLine, stripGapMm: gapMm });
+  // fallback กรณีไม่มี sheet.strip → ครอปครึ่งซ้ายมาจัดวางใหม่
+  const half = newCanvas(sheet.width / 2, sheet.height);
+  half.getContext('2d').drawImage(sheet, 0, 0, half.width, half.height, 0, 0, half.width, half.height);
+  return composeStripPrintCanvas(half, { cutLine, stripGapMm: gapMm });
 }
 
 export function scaleCanvas(src, width) {
