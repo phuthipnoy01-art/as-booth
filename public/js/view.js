@@ -1,6 +1,8 @@
-// ───── หน้าดาวน์โหลดภาพสำหรับมือถือ (/view?id=...) ─────
-import { hydrateIcons } from './icons.js';
-import { $, fmtTime } from './util.js';
+// ───── หน้าดาวน์โหลด / แชร์ / พิมพ์ภาพ (/view?id=...) ─────
+import { hydrateIcons, icon } from './icons.js';
+import { printImage } from './print.js';
+import { getSettings, setSetting } from './settings.js';
+import { $, $$, canvasToBlob, fmtTime, toast } from './util.js';
 
 hydrateIcons();
 
@@ -17,10 +19,21 @@ let file = null;
 let brand = 'AS-Booth';
 let fileExt = 'jpg';
 let fileMime = 'image/jpeg';
+let printCopies = getSettings().print.copies === 2 ? 2 : 1;
+let printing = false;
 
 function show(which) {
   ['stateLoading', 'stateNotFound', 'stateReady'].forEach((s) => {
     $(`#${s}`).hidden = s !== which;
+  });
+}
+
+function syncPrintControls() {
+  const paperSel = $('#printPaper');
+  if (paperSel) paperSel.value = getSettings().print.paper || '4x6';
+  $$('#printCopies [data-copies]').forEach((b) => {
+    const on = Number(b.dataset.copies) === printCopies;
+    b.className = `rounded-lg px-3 py-1 text-xs font-semibold transition ${on ? 'bg-pink-500 text-white shadow-sm' : 'text-ink-500 hover:text-ink-800'}`;
   });
 }
 
@@ -70,7 +83,12 @@ function ready(meta) {
   fileMime = meta.contentType === 'image/webp' ? 'image/webp' : 'image/jpeg';
   fileExt = fileMime === 'image/webp' ? 'webp' : 'jpg';
   const img = $('#photo');
-  img.onload = () => show('stateReady');
+  img.onload = () => {
+    const isStrip = img.naturalHeight > 0 && img.naturalWidth / img.naturalHeight < 0.5;
+    const hint = $('#printStripHint');
+    if (hint) hint.hidden = !isStrip;
+    show('stateReady');
+  };
   img.onerror = () => setTimeout(check, 3000);
   img.src = url;
   const bits = [meta.nickname, fmtTime(meta.createdAt)].filter(Boolean);
@@ -78,6 +96,7 @@ function ready(meta) {
   $('#inAppNote').hidden = !isInApp;
   $('#iosTips').hidden = !isIOS;
   $('#androidTips').hidden = !isAndroid;
+  syncPrintControls();
 
   // โหลดไฟล์ไว้ล่วงหน้า เพื่อให้ปุ่มแชร์ทำงานทันทีในจังหวะที่ผู้ใช้แตะ (ข้อกำหนดของ iOS)
   fetch(url)
@@ -111,8 +130,82 @@ async function share() {
   }
 }
 
+/** ถ้าเป็นแถบ Photo Strip 2x6 เดี่ยว → วางคู่ 2 แถบบนกระดาษ 4x6 พร้อมเส้นประตัดกลางเหมือนตอนปริ้นต์หน้าตู้ */
+async function buildPrintableUrl(img, cutLine = true) {
+  const w = img.naturalWidth;
+  const h = img.naturalHeight;
+  if (!w || !h) return { url: img.src, revoke: false };
+  if (w / h >= 0.5) return { url: img.src, revoke: false };
+
+  const cv = document.createElement('canvas');
+  cv.width = w * 2;
+  cv.height = h;
+  const c = cv.getContext('2d');
+  c.fillStyle = '#ffffff';
+  c.fillRect(0, 0, cv.width, cv.height);
+  c.drawImage(img, 0, 0, w, h);
+  c.drawImage(img, w, 0, w, h);
+  if (cutLine) {
+    const k = cv.width / 1200;
+    c.save();
+    c.strokeStyle = '#c8c8c8';
+    c.lineWidth = Math.max(1, 2 * k);
+    c.setLineDash([18 * k, 14 * k]);
+    c.beginPath();
+    c.moveTo(w, 0);
+    c.lineTo(w, h);
+    c.stroke();
+    c.restore();
+  }
+  const blob = await canvasToBlob(cv, 'image/jpeg', 0.94);
+  return { url: URL.createObjectURL(blob), revoke: true };
+}
+
+async function doPrint() {
+  if (printing) return;
+  const img = $('#photo');
+  if (!img?.complete || !img.naturalWidth) return toast('กรุณารอภาพโหลดให้เสร็จก่อน', 'warn');
+  const btn = $('#btnPrint');
+  const prevHtml = btn.innerHTML;
+  printing = true;
+  btn.disabled = true;
+  btn.innerHTML = `<span class="h-4 w-4 rounded-full border-2 border-purple-500/40 border-t-purple-600 animate-spin-slow"></span> กำลังเตรียมพิมพ์…`;
+  let built = null;
+  try {
+    const p = getSettings().print;
+    built = await buildPrintableUrl(img, p.stripCutLine !== false);
+    await printImage(built.url, { ...p, copies: printCopies });
+  } catch (err) {
+    toast(`สั่งพิมพ์ไม่สำเร็จ: ${err.message}`, 'error', 4000);
+  } finally {
+    printing = false;
+    btn.disabled = false;
+    btn.innerHTML = prevHtml || `${icon('printer', 'h-5 w-5 text-purple-600')} พิมพ์รูปภาพ`;
+    if (built?.revoke) {
+      const u = built.url;
+      setTimeout(() => URL.revokeObjectURL(u), 15_000);
+    }
+  }
+}
+
 $('#btnSave').addEventListener('click', () => (isIOS ? share() : download()));
 $('#btnShare').addEventListener('click', share);
+$('#btnPrint').addEventListener('click', doPrint);
+$('#btnPrintOpts')?.addEventListener('click', () => {
+  const box = $('#printOptsBox');
+  if (!box) return;
+  box.hidden = !box.hidden;
+  syncPrintControls();
+});
+$('#printPaper')?.addEventListener('change', (e) => {
+  setSetting('print.paper', e.target.value);
+});
+$('#printCopies')?.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-copies]');
+  if (!b) return;
+  printCopies = Number(b.dataset.copies) === 2 ? 2 : 1;
+  syncPrintControls();
+});
 $('#btnRetry').addEventListener('click', () => {
   tries = 0;
   show('stateLoading');

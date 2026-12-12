@@ -59,7 +59,30 @@
                 <p id="caption" class="mb-2.5 text-center text-sm font-medium text-ink-600 empty:hidden md:mb-4 md:text-base"></p>
 
                 <button id="btnSave" class="btn btn-primary btn-shimmer-soft h-14 w-full text-lg sm:text-xl"><i data-icon="download" class="h-6 w-6"></i> บันทึกรูปภาพ</button>
-                <button id="btnShare" class="btn btn-secondary mt-2.5 h-12 w-full text-base md:mt-3 md:h-[3.25rem] md:text-lg" hidden><i data-icon="share" class="h-5 w-5 text-pink-500"></i> แชร์ภาพ</button>
+                <div class="mt-2.5 flex gap-2 md:mt-3">
+                  <button id="btnShare" class="btn btn-secondary h-12 flex-1 px-3 text-base md:h-[3.25rem]" hidden><i data-icon="share" class="h-5 w-5 text-pink-500"></i> แชร์ภาพ</button>
+                  <button id="btnPrint" class="btn btn-secondary h-12 flex-1 px-3 text-base md:h-[3.25rem]"><i data-icon="printer" class="h-5 w-5 text-purple-600"></i> พิมพ์รูปภาพ</button>
+                  <button id="btnPrintOpts" type="button" class="btn btn-secondary hidden h-[3.25rem] w-12 shrink-0 px-0 text-ink-600 md:inline-flex" title="ตั้งค่ากระดาษและจำนวนใบ" aria-label="ตั้งค่าการพิมพ์"><i data-icon="sliders" class="h-5 w-5"></i></button>
+                </div>
+
+                <div id="printOptsBox" class="mt-3 space-y-2.5 rounded-2xl bg-pink-50/75 p-3.5 text-left ring-1 ring-pink-100" hidden>
+                  <div>
+                    <label for="printPaper" class="mb-1 block text-xs font-medium text-ink-600">โหมดกระดาษ</label>
+                    <select id="printPaper" class="input input-sm h-9 text-xs">
+                      <option value="4x6">4x6 นิ้ว (ไดรเวอร์ตั้ง 4x6)</option>
+                      <option value="4x6-a4">4x6 ป้อนกลาง บนไดรเวอร์ A4</option>
+                      <option value="a4">A4 เต็มแผ่น (2 รูป 4x6)</option>
+                    </select>
+                  </div>
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-medium text-ink-600">จำนวนใบ</span>
+                    <div id="printCopies" class="flex rounded-xl bg-white p-0.5 ring-1 ring-pink-100">
+                      <button type="button" data-copies="1" class="rounded-lg px-3 py-1 text-xs font-semibold transition">1 ใบ</button>
+                      <button type="button" data-copies="2" class="rounded-lg px-3 py-1 text-xs font-semibold transition">2 ใบ</button>
+                    </div>
+                  </div>
+                  <p id="printStripHint" class="text-[11px] text-ink-500" hidden>Photo Strip 2×6 จะจัดวางคู่ 2 แถบพร้อมเส้นประตัดกลางให้อัตโนมัติ</p>
+                </div>
 
                 <p class="mt-3.5 text-center text-xs text-ink-400 md:mt-5 md:border-t md:border-ink-100 md:pt-4">ภาพจะถูกลบออกจากระบบอัตโนมัติภายใน 7 วัน</p>
               </div>
@@ -89,6 +112,7 @@
       </main>
     </div>
 
+    <div id="printRoot"></div>
     <script type="module" src="/js/view.js"></script>
   </body>
 </html>
