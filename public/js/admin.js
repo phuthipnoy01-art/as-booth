@@ -108,8 +108,8 @@ function showPinPad() {
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'cancel', '0', 'del'];
   wrap.innerHTML = `
     <div class="card w-[22rem] bg-white/95 p-8 text-center animate-pop-in" data-box>
-      <div class="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-ink-900 text-white shadow-md">${icon('lock', 'w-6 h-6')}</div>
-      <h3 class="mt-4 text-2xl font-extrabold tracking-tight text-ink-950">สำหรับ<span class="text-gradient">ผู้ดูแลระบบ</span></h3>
+      <img src="/logo.svg" alt="AS-Booth" class="as-logo mx-auto h-20 w-20" />
+      <h3 class="mt-3 text-2xl font-extrabold tracking-tight text-ink-950">สำหรับ<span class="text-gradient">ผู้ดูแลระบบ</span></h3>
       <div data-dots class="my-6 flex h-5 justify-center gap-3"></div>
       <div class="grid grid-cols-3 gap-2.5">
         ${keys
@@ -242,7 +242,7 @@ function openPanel() {
       <div class="mx-auto flex h-full max-w-[92rem] overflow-hidden bg-white/95 shadow-[0_32px_80px_-24px_rgba(15,23,42,0.22)] ring-1 ring-black/[0.07] backdrop-blur-2xl ${standalone ? 'lg:rounded-[1.75rem]' : 'rounded-[1.75rem]'}">
         <aside class="flex w-64 shrink-0 flex-col border-r border-black/[0.06] bg-ink-50/90 p-4">
           <a href="/" class="mb-6 flex items-center gap-3 rounded-2xl px-2 py-1.5 transition hover:bg-black/[0.04]" title="กลับเมนูหลัก">
-            <div class="grid h-10 w-10 place-items-center rounded-xl bg-ink-900 text-white shadow-sm">${icon('sliders', 'w-5 h-5')}</div>
+            <img src="/logo.svg" alt="AS-Booth" class="as-logo as-logo-sm h-11 w-11 shrink-0" />
             <div><div class="font-bold leading-tight tracking-tight text-ink-950">${esc(S().brandName)}</div><div class="text-xs font-medium text-ink-400">Admin Console</div></div>
           </a>
           <nav class="flex flex-col gap-1" data-tabs>
@@ -2565,6 +2565,10 @@ async function tabSystem(m) {
       row('พื้นที่เก็บข้อมูลในเบราว์เซอร์', `<span class="text-ink-600">${esc(storage || '—')}</span>`) +
         row('สถานะเครือข่าย', `<span class="${navigator.onLine ? 'text-emerald-600' : 'text-amber-600'}">${navigator.onLine ? 'ออนไลน์' : 'ออฟไลน์'}</span>`) +
         row('โดเมน', `<span class="text-ink-600">${esc(location.origin)}</span>`) +
+        row(
+          'โลโก้ระบบ (เคลื่อนไหว)',
+          `<div class="flex items-center gap-3"><img src="/logo.svg" alt="AS-Booth" class="as-logo as-logo-sm h-11 w-11" /><a href="/logo.svg" download="AS-Booth-Logo.svg" class="btn btn-secondary btn-sm">${icon('download', 'w-4 h-4')} ดาวน์โหลด .svg</a></div>`,
+        ) +
         row(
           'พัฒนาโดย',
           `<a href="https://www.facebook.com/profile.php?id=61591898819391" target="_blank" rel="noopener noreferrer" aria-label="Facebook ครูน้อย RAM เต็ม" class="group inline-flex items-center gap-2 rounded-full bg-ink-50 py-1 pl-3 pr-1.5 text-sm ring-1 ring-black/[0.06] transition hover:bg-white hover:shadow-sm hover:ring-black/[0.12]"><b class="text-gradient font-bold">ครูน้อย RAM เต็ม</b><span class="grid h-6 w-6 place-items-center rounded-full bg-[#1877F2] text-white shadow-sm transition group-hover:scale-110"><svg viewBox="0 0 24 24" class="h-3.5 w-3.5 fill-current" aria-hidden="true"><path d="M13.5 21v-7.5h2.5l.4-3h-2.9V8.6c0-.9.3-1.5 1.5-1.5h1.6V4.4c-.3 0-1.2-.1-2.3-.1-2.3 0-3.8 1.4-3.8 3.9v2.3H8v3h2.5V21h3z"/></svg></span></a>`,
