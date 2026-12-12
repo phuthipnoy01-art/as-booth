@@ -1655,7 +1655,11 @@ async function tabSystem(m) {
       'ข้อมูลระบบ',
       row('พื้นที่เก็บข้อมูลในเบราว์เซอร์', `<span class="text-ink-600">${esc(storage || '—')}</span>`) +
         row('สถานะเครือข่าย', `<span class="${navigator.onLine ? 'text-emerald-600' : 'text-amber-600'}">${navigator.onLine ? 'ออนไลน์' : 'ออฟไลน์'}</span>`) +
-        row('โดเมน', `<span class="text-ink-600">${esc(location.origin)}</span>`),
+        row('โดเมน', `<span class="text-ink-600">${esc(location.origin)}</span>`) +
+        row(
+          'พัฒนาโดย',
+          `<span class="text-ink-700 font-medium">ครูน้อย RAM เต็ม · <a href="https://www.facebook.com/profile.php?id=61591898819391" target="_blank" rel="noopener noreferrer" class="text-pink-600 underline">Facebook</a></span>`,
+        ),
     )}`;
 
   m.querySelector('[data-lockout]').addEventListener('click', () => {

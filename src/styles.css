@@ -173,13 +173,13 @@
   .min-h-viewport { min-height: 100vh; min-height: 100dvh; }
   /* หน้า /view: ปรับขนาดภาพให้พอดีจอทั้งมือถือและคอมพิวเตอร์โดยไม่ดันปุ่มตกขอบ */
   .view-photo {
-    max-height: max(13rem, calc(100vh - 19.5rem));
-    max-height: max(13rem, calc(100dvh - 19.5rem));
+    max-height: max(13rem, calc(100vh - 20.75rem));
+    max-height: max(13rem, calc(100dvh - 20.75rem));
   }
   @media (min-width: 768px) {
     .view-photo {
-      max-height: max(14rem, calc(100vh - 9.25rem));
-      max-height: max(14rem, calc(100dvh - 9.25rem));
+      max-height: max(14rem, calc(100vh - 10.5rem));
+      max-height: max(14rem, calc(100dvh - 10.5rem));
     }
   }
 }
