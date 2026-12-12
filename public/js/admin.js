@@ -693,6 +693,7 @@ async function tabFrames(m) {
         saveToCloud: true,
         img: null,
         radius: medianRadius(tpl.slots),
+        selected: 0,
       };
       try {
         if (imgUrl) editor.img = await loadImage(imgUrl);
@@ -716,6 +717,7 @@ async function tabFrames(m) {
       saveToCloud: true,
       img: null,
       radius: 0,
+      selected: 0,
     };
   }
   renderEditor(m.querySelector('[data-editor]'));
@@ -723,14 +725,18 @@ async function tabFrames(m) {
 
 function renderEditor(box) {
   const ed = editor;
+  if (!ed.slots.length) ed.selected = -1;
+  else if (ed.selected == null || ed.selected < 0 || ed.selected >= ed.slots.length) ed.selected = 0;
+  const selSlot = ed.selected >= 0 ? ed.slots[ed.selected] : null;
+  const selRot = Number(selSlot?.rot) || 0;
   const presets = SLOT_PRESETS[ed.kind];
   box.innerHTML = `
     <div class="flex flex-wrap items-center justify-between gap-3">
       <h3 class="text-lg font-bold">${ed.id ? 'แก้ไขกรอบรูป' : 'เพิ่มกรอบรูปของคุณเอง (.png โปร่งใส)'}</h3>
       ${ed.id ? `<button class="btn btn-ghost btn-sm" data-new>+ สร้างกรอบใหม่แทน</button>` : ''}
     </div>
-    <p class="mt-1 text-sm text-ink-500">ออกแบบที่ <b>2400x3600 px</b> (4x6 นิ้ว @600DPI คมชัดสูง) หรือ 1200x1800 px · Photo Strip 2x6 ใช้ <b>1200x3600</b> หรือ 600x1800 — เจาะช่องรูปให้โปร่งใส</p>
-    <div class="mt-5 grid gap-6 xl:grid-cols-[1fr_20rem]">
+    <p class="mt-1 text-sm text-ink-500">ออกแบบที่ <b>2400x3600 px</b> (4x6 นิ้ว @600DPI คมชัดสูง) หรือ 1200x1800 px · Photo Strip 2x6 ใช้ <b>1200x3600</b> หรือ 600x1800 — เจาะช่องรูปให้โปร่งใส (รองรับช่องเอียง)</p>
+    <div class="mt-5 grid gap-6 xl:grid-cols-[1fr_21rem]">
       <div class="space-y-4">
         <div class="grid gap-4 sm:grid-cols-2">
           <div><label class="label">ไฟล์กรอบ (.png)${ed.hasRemoteImage && !ed.blob ? ' <span class="text-xs text-emerald-600">(ใช้ไฟล์เดิมบนโฮสได้)</span>' : ''}</label><input type="file" accept="image/png" class="input pt-2" data-file /></div>
@@ -750,26 +756,41 @@ function renderEditor(box) {
           <button class="btn btn-secondary btn-sm" data-add>${icon('plus', 'w-4 h-4')} เพิ่มช่อง</button>
           <label class="ml-auto flex items-center gap-2 text-sm"><input type="checkbox" class="switch" data-drawtext ${ed.drawText ? 'checked' : ''}/> เขียนชื่องาน/วันที่ทับ (ส่วนล่างของกรอบ)</label>
         </div>
-        <div class="flex flex-wrap items-center gap-4 rounded-xl bg-white/90 px-4 py-3 ring-1 ring-ink-100">
-          <div class="min-w-[11rem]">
-            <div class="font-medium text-ink-800">มุมโค้งของช่องรูป</div>
-            <div class="hint !mt-0">ให้ตรงกับความโค้งของรูในกรอบ (0 = มุมเหลี่ยม)</div>
+        <div class="grid gap-3 md:grid-cols-2">
+          <div class="flex flex-wrap items-center gap-3 rounded-xl bg-white px-4 py-3 ring-1 ring-black/[0.06]">
+            <div class="w-full">
+              <div class="text-sm font-semibold text-ink-900">มุมโค้งของช่องรูป (ทุกช่อง)</div>
+              <div class="hint !mt-0">ให้ตรงกับความโค้งของรูในกรอบ (0 = มุมเหลี่ยม)</div>
+            </div>
+            <input type="range" class="range min-w-[8rem] flex-1" min="0" max="200" step="1" value="${ed.radius || 0}" data-radius />
+            <input type="number" class="input input-sm w-20" min="0" max="400" value="${ed.radius || 0}" data-radius-num />
+            <span class="text-xs text-ink-500">px</span>
           </div>
-          <input type="range" class="range max-w-xs flex-1" min="0" max="200" step="1" value="${ed.radius || 0}" data-radius />
-          <input type="number" class="input input-sm w-20" min="0" max="400" value="${ed.radius || 0}" data-radius-num />
-          <span class="text-sm text-ink-500">px · ใช้กับทุกช่อง</span>
+          <div class="flex flex-wrap items-center gap-3 rounded-xl bg-white px-4 py-3 ring-1 ring-black/[0.06]">
+            <div class="flex w-full items-center justify-between gap-2">
+              <div>
+                <div class="text-sm font-semibold text-ink-900">หมุนเอียงช่องที่ <span class="text-rose-600" data-sel-label>${ed.selected >= 0 ? ed.selected + 1 : '—'}</span></div>
+                <div class="hint !mt-0">ลากจุดหมุนด้านบนกรอบในพรีวิว หรือเลื่อนแถบนี้</div>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm h-7 px-2.5 text-xs" data-rot-zero ${selSlot ? '' : 'disabled'}>ตั้งตรง 0°</button>
+            </div>
+            <input type="range" class="range min-w-[8rem] flex-1" min="-45" max="45" step="0.5" value="${selRot}" data-rot-range ${selSlot ? '' : 'disabled'} />
+            <input type="number" class="input input-sm w-20" min="-45" max="45" step="0.5" value="${selRot}" data-rot-num ${selSlot ? '' : 'disabled'} />
+            <span class="text-xs text-ink-500">°</span>
+          </div>
         </div>
-        <div class="overflow-x-auto rounded-xl bg-white ring-1 ring-ink-200">
+        <div class="overflow-x-auto rounded-xl bg-white ring-1 ring-black/[0.07]">
           <table class="w-full text-sm">
-            <thead class="bg-ink-50 text-ink-500"><tr><th class="p-2">ช่อง</th><th>x</th><th>y</th><th>width</th><th>height</th><th>มุมโค้ง</th><th>สัดส่วน</th><th></th></tr></thead>
+            <thead class="bg-ink-50 text-xs text-ink-500"><tr><th class="p-2">ช่อง</th><th>x</th><th>y</th><th>width</th><th>height</th><th>มุมโค้ง</th><th>เอียง (°)</th><th>สัดส่วน</th><th></th></tr></thead>
             <tbody data-slots>
               ${ed.slots
                 .map(
-                  (s, i) => `<tr class="border-t border-ink-100" data-i="${i}">
-                    <td class="p-2 text-center font-bold text-purple-600">${i + 1}</td>
-                    ${['x', 'y', 'w', 'h'].map((k) => `<td class="p-1"><input type="number" class="input input-sm w-24" data-k="${k}" value="${Math.round(s[k])}" /></td>`).join('')}
-                    <td class="p-1"><input type="number" class="input input-sm w-20" min="0" data-k="r" value="${Math.round(s.r || 0)}" /></td>
-                    <td class="p-1 text-center text-ink-500">${(s.w / s.h).toFixed(2)}</td>
+                  (s, i) => `<tr class="border-t border-ink-100 cursor-pointer transition ${i === ed.selected ? 'bg-rose-50/60' : 'hover:bg-ink-50/70'}" data-i="${i}">
+                    <td class="p-2 text-center font-bold ${i === ed.selected ? 'text-rose-600' : 'text-ink-700'}">${i + 1}</td>
+                    ${['x', 'y', 'w', 'h'].map((k) => `<td class="p-1"><input type="number" class="input input-sm w-20" data-k="${k}" value="${Math.round(s[k])}" /></td>`).join('')}
+                    <td class="p-1"><input type="number" class="input input-sm w-16" min="0" data-k="r" value="${Math.round(s.r || 0)}" /></td>
+                    <td class="p-1"><input type="number" class="input input-sm w-18" style="width:4.5rem" min="-45" max="45" step="0.5" data-k="rot" value="${Number(s.rot) || 0}" /></td>
+                    <td class="p-1 text-center text-xs tabular-nums text-ink-500">${(s.w / s.h).toFixed(2)}</td>
                     <td class="p-1 text-right"><button class="btn btn-ghost btn-sm text-rose-500" data-rm>${icon('x', 'w-4 h-4')}</button></td>
                   </tr>`,
                 )
@@ -782,20 +803,181 @@ function renderEditor(box) {
             <input type="checkbox" class="switch" data-cloud ${ed.saveToCloud !== false ? 'checked' : ''} />
             เก็บขึ้นโฮส Cloudflare R2 (ใช้ได้ทุกเครื่อง · ไม่ลบใน 7 วัน)
           </label>
-          <button class="btn btn-primary btn-md" data-save>${icon('cloud', 'w-5 h-5')} บันทึกกรอบรูป</button>
+          <button class="btn btn-primary btn-md rounded-full" data-save>${icon('cloud', 'w-5 h-5')} บันทึกกรอบรูป</button>
         </div>
       </div>
       <div>
-        <canvas data-canvas class="w-full rounded-xl bg-[repeating-conic-gradient(#e2e8f0_0_25%,#fff_0_50%)] bg-[length:20px_20px] ring-1 ring-ink-200"></canvas>
-        <p class="mt-2 text-xs text-ink-500">สีม่วง = ตำแหน่งช่องรูป (ตัดมุมโค้งตามค่าที่ตั้ง) · ถ้าเห็นลายตารางหมากรุกโผล่ที่มุมในรู แปลว่ามุมโค้งมากเกินไป</p>
+        <canvas data-canvas class="w-full touch-none rounded-xl bg-[repeating-conic-gradient(#e2e8f0_0_25%,#fff_0_50%)] bg-[length:20px_20px] ring-1 ring-black/[0.08]"></canvas>
+        <p class="mt-2 text-xs leading-relaxed text-ink-500"><b>คลิกช่องบนรูปเพื่อเลือก</b> · ลากกลางช่องเพื่อย้าย · ลากจุดมุมขวาล่างเพื่อปรับขนาด · <b>ลากจุดวงกลมด้านบนเพื่อหมุนเอียง</b></p>
       </div>
     </div>`;
 
   const canvas = box.querySelector('[data-canvas]');
   drawEditorPreview(canvas);
 
+  const syncSelectedControls = () => {
+    const idx = ed.selected;
+    const s = idx >= 0 ? ed.slots[idx] : null;
+    const rot = Number(s?.rot) || 0;
+    const lbl = box.querySelector('[data-sel-label]');
+    const rRange = box.querySelector('[data-rot-range]');
+    const rNum = box.querySelector('[data-rot-num]');
+    const rZero = box.querySelector('[data-rot-zero]');
+    if (lbl) lbl.textContent = s ? String(idx + 1) : '—';
+    if (rRange) { rRange.value = rot; rRange.disabled = !s; }
+    if (rNum) { rNum.value = rot; rNum.disabled = !s; }
+    if (rZero) rZero.disabled = !s;
+    box.querySelectorAll('[data-slots] tr[data-i]').forEach((tr) => {
+      const active = Number(tr.dataset.i) === idx;
+      tr.classList.toggle('bg-rose-50/60', active);
+      const cell = tr.querySelector('td');
+      if (cell) {
+        cell.classList.toggle('text-rose-600', active);
+        cell.classList.toggle('text-ink-700', !active);
+      }
+    });
+  };
+
+  const syncRowInputs = (idx) => {
+    const s = ed.slots[idx];
+    const tr = box.querySelector(`[data-slots] tr[data-i="${idx}"]`);
+    if (!s || !tr) return;
+    for (const k of ['x', 'y', 'w', 'h', 'r']) {
+      const inp = tr.querySelector(`[data-k="${k}"]`);
+      if (inp) inp.value = Math.round(s[k] || 0);
+    }
+    const rotInp = tr.querySelector('[data-k="rot"]');
+    if (rotInp) rotInp.value = Number(s.rot) || 0;
+    const ratioCell = tr.children[7];
+    if (ratioCell && s.h > 0) ratioCell.textContent = (s.w / s.h).toFixed(2);
+  };
+
+  const setSelectedRot = (v) => {
+    const idx = ed.selected;
+    if (idx < 0 || !ed.slots[idx]) return;
+    const rot = Math.max(-45, Math.min(45, Math.round((Number(v) || 0) * 2) / 2));
+    ed.slots[idx].rot = rot;
+    box.querySelector('[data-rot-range]').value = rot;
+    box.querySelector('[data-rot-num]').value = rot;
+    syncRowInputs(idx);
+    drawEditorPreview(canvas);
+  };
+
+  box.querySelector('[data-rot-range]').addEventListener('input', (e) => setSelectedRot(e.target.value));
+  box.querySelector('[data-rot-num]').addEventListener('input', (e) => setSelectedRot(e.target.value));
+  box.querySelector('[data-rot-zero]').addEventListener('click', () => setSelectedRot(0));
+
+  // ── โต้ตอบบนแคนวาส: คลิกเลือก / ลากย้าย / ลากมุมปรับขนาด / ลากก้านหมุนเอียง ──
+  const W = ed.kind === 'strip' ? STRIP_W : CANVAS_W;
+  const STEM = 72;
+  const toTpl = (e) => {
+    const rect = canvas.getBoundingClientRect();
+    return { x: ((e.clientX - rect.left) / rect.width) * W, y: ((e.clientY - rect.top) / rect.height) * CANVAS_H };
+  };
+  const slotGeom = (s) => {
+    const cx = s.x + s.w / 2;
+    const cy = s.y + s.h / 2;
+    const rad = ((Number(s.rot) || 0) * Math.PI) / 180;
+    const cos = Math.cos(rad);
+    const sin = Math.sin(rad);
+    return {
+      cx,
+      cy,
+      cos,
+      sin,
+      rotHandle: { x: cx + (s.h / 2 + STEM) * sin, y: cy - (s.h / 2 + STEM) * cos },
+      resizeHandle: { x: cx + (s.w / 2) * cos - (s.h / 2) * sin, y: cy + (s.w / 2) * sin + (s.h / 2) * cos },
+    };
+  };
+  const hitSlot = (pt, s) => {
+    const { cx, cy, cos, sin } = slotGeom(s);
+    const dx = pt.x - cx;
+    const dy = pt.y - cy;
+    const lx = dx * cos + dy * sin;
+    const ly = -dx * sin + dy * cos;
+    return Math.abs(lx) <= s.w / 2 && Math.abs(ly) <= s.h / 2;
+  };
+  let drag = null;
+
+  canvas.addEventListener('pointerdown', (e) => {
+    const pt = toTpl(e);
+    // 1) เช็กจุดจับหมุน / ปรับขนาดของช่องที่เลือกอยู่ก่อน
+    if (ed.selected >= 0 && ed.slots[ed.selected]) {
+      const s = ed.slots[ed.selected];
+      const g = slotGeom(s);
+      if (Math.hypot(pt.x - g.rotHandle.x, pt.y - g.rotHandle.y) <= 44) {
+        drag = { mode: 'rotate', idx: ed.selected, cx: g.cx, cy: g.cy };
+        canvas.setPointerCapture(e.pointerId);
+        return;
+      }
+      if (Math.hypot(pt.x - g.resizeHandle.x, pt.y - g.resizeHandle.y) <= 44) {
+        drag = { mode: 'resize', idx: ed.selected, cx: g.cx, cy: g.cy, cos: g.cos, sin: g.sin, startW: s.w, startH: s.h, startPt: pt };
+        canvas.setPointerCapture(e.pointerId);
+        return;
+      }
+    }
+    // 2) เช็กคลิกโดนช่องใด (บนสุดก่อน)
+    for (let i = ed.slots.length - 1; i >= 0; i--) {
+      if (hitSlot(pt, ed.slots[i])) {
+        ed.selected = i;
+        syncSelectedControls();
+        drawEditorPreview(canvas);
+        drag = { mode: 'move', idx: i, startPt: pt, startX: ed.slots[i].x, startY: ed.slots[i].y };
+        canvas.setPointerCapture(e.pointerId);
+        return;
+      }
+    }
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    const pt = toTpl(e);
+    if (!drag) {
+      let cur = 'default';
+      if (ed.selected >= 0 && ed.slots[ed.selected]) {
+        const g = slotGeom(ed.slots[ed.selected]);
+        if (Math.hypot(pt.x - g.rotHandle.x, pt.y - g.rotHandle.y) <= 44) cur = 'grab';
+        else if (Math.hypot(pt.x - g.resizeHandle.x, pt.y - g.resizeHandle.y) <= 44) cur = 'nwse-resize';
+      }
+      if (cur === 'default' && ed.slots.some((s) => hitSlot(pt, s))) cur = 'move';
+      canvas.style.cursor = cur;
+      return;
+    }
+    const s = ed.slots[drag.idx];
+    if (!s) return;
+    if (drag.mode === 'rotate') {
+      canvas.style.cursor = 'grabbing';
+      let deg = (Math.atan2(pt.x - drag.cx, -(pt.y - drag.cy)) * 180) / Math.PI;
+      if (Math.abs(deg) < 1) deg = 0;
+      setSelectedRot(deg);
+    } else if (drag.mode === 'move') {
+      s.x = Math.round(Math.max(-200, Math.min(W - 10, drag.startX + (pt.x - drag.startPt.x))));
+      s.y = Math.round(Math.max(-200, Math.min(CANVAS_H - 10, drag.startY + (pt.y - drag.startPt.y))));
+      syncRowInputs(drag.idx);
+      drawEditorPreview(canvas);
+    } else if (drag.mode === 'resize') {
+      const dx = pt.x - drag.startPt.x;
+      const dy = pt.y - drag.startPt.y;
+      const dlx = dx * drag.cos + dy * drag.sin;
+      const dly = -dx * drag.sin + dy * drag.cos;
+      const nextW = Math.round(Math.max(80, Math.min(W + 150, drag.startW + dlx * 2)));
+      const nextH = Math.round(Math.max(80, Math.min(CANVAS_H + 150, drag.startH + dly * 2)));
+      s.w = nextW;
+      s.h = nextH;
+      s.x = Math.round(drag.cx - nextW / 2);
+      s.y = Math.round(drag.cy - nextH / 2);
+      syncRowInputs(drag.idx);
+      drawEditorPreview(canvas);
+    }
+  });
+
+  const endDrag = () => {
+    drag = null;
+  };
+  canvas.addEventListener('pointerup', endDrag);
+  canvas.addEventListener('pointercancel', endDrag);
+
   box.querySelector('[data-new]')?.addEventListener('click', () => {
-    editor = { id: null, name: '', kind: 'full', slots: structuredClone(SLOT_PRESETS.full[0].slots), drawText: false, blob: null, hasRemoteImage: false, saveToCloud: true, img: null, radius: 0 };
+    editor = { id: null, name: '', kind: 'full', slots: structuredClone(SLOT_PRESETS.full[0].slots), drawText: false, blob: null, hasRemoteImage: false, saveToCloud: true, img: null, radius: 0, selected: 0 };
     renderEditor(box);
   });
   box.querySelector('[data-file]').addEventListener('change', async (e) => {
@@ -815,7 +997,9 @@ function renderEditor(box) {
     if (found.slots.length) {
       ed.slots = found.slots;
       ed.radius = found.radius;
-      toast(`ตรวจพบช่องรูป ${found.slots.length} ช่อง${found.radius ? ` · มุมโค้ง ${found.radius}px` : ''}`, 'success');
+      ed.selected = 0;
+      const tilted = found.slots.filter((sl) => Math.abs(Number(sl.rot) || 0) >= 1).length;
+      toast(`ตรวจพบช่องรูป ${found.slots.length} ช่อง${tilted ? ` · ช่องเอียง ${tilted} ช่อง` : ''}${found.radius ? ` · มุมโค้ง ${found.radius}px` : ''}`, 'success', 4000);
     }
     renderEditor(box);
   });
@@ -825,11 +1009,13 @@ function renderEditor(box) {
   box.querySelector('[data-kind]').addEventListener('change', (e) => {
     ed.kind = e.target.value;
     ed.slots = withRadius(SLOT_PRESETS[ed.kind][0].slots, ed.radius);
+    ed.selected = 0;
     renderEditor(box);
   });
   box.querySelector('[data-preset]').addEventListener('change', (e) => {
     const p = SLOT_PRESETS[ed.kind].find((x) => x.id === e.target.value);
     if (p) ed.slots = withRadius(p.slots, ed.radius);
+    ed.selected = 0;
     renderEditor(box);
   });
   box.querySelector('[data-detect]').addEventListener('click', () => {
@@ -837,11 +1023,14 @@ function renderEditor(box) {
     if (!found.slots.length) return toast('ไม่พบพื้นที่โปร่งใส — กำหนดพิกัดเองหรือเลือก Preset', 'warn');
     ed.slots = found.slots;
     ed.radius = found.radius;
-    toast(`ตรวจพบช่องรูป ${found.slots.length} ช่อง${found.radius ? ` · มุมโค้ง ${found.radius}px` : ''}`, 'success');
+    ed.selected = 0;
+    const tilted = found.slots.filter((sl) => Math.abs(Number(sl.rot) || 0) >= 1).length;
+    toast(`ตรวจพบช่องรูป ${found.slots.length} ช่อง${tilted ? ` · ช่องเอียง ${tilted} ช่อง` : ''}${found.radius ? ` · มุมโค้ง ${found.radius}px` : ''}`, 'success', 4000);
     renderEditor(box);
   });
   box.querySelector('[data-add]').addEventListener('click', () => {
-    ed.slots.push({ x: 60, y: 60, w: ed.kind === 'strip' ? 480 : 500, h: 360, r: ed.radius || 0 });
+    ed.slots.push({ x: 60, y: 60, w: ed.kind === 'strip' ? 480 : 500, h: 360, r: ed.radius || 0, rot: 0 });
+    ed.selected = ed.slots.length - 1;
     renderEditor(box);
   });
   box.querySelector('[data-drawtext]').addEventListener('change', (e) => {
@@ -864,14 +1053,36 @@ function renderEditor(box) {
   tbody.addEventListener('input', (e) => {
     const tr = e.target.closest('[data-i]');
     if (!tr || !e.target.dataset.k) return;
-    ed.slots[Number(tr.dataset.i)][e.target.dataset.k] = Math.max(0, Number(e.target.value) || 0);
+    const idx = Number(tr.dataset.i);
+    const k = e.target.dataset.k;
+    const raw = Number(e.target.value);
+    if (!Number.isFinite(raw)) return;
+    if (k === 'rot') {
+      ed.slots[idx].rot = Math.max(-45, Math.min(45, Math.round(raw * 2) / 2));
+      if (idx === ed.selected) syncSelectedControls();
+    } else if (k === 'x' || k === 'y') {
+      ed.slots[idx][k] = Math.max(-200, Math.round(raw));
+    } else {
+      ed.slots[idx][k] = Math.max(k === 'r' ? 0 : 10, Math.round(raw));
+    }
+    const ratioCell = tr.children[7];
+    if (ratioCell && ed.slots[idx].h > 0) ratioCell.textContent = (ed.slots[idx].w / ed.slots[idx].h).toFixed(2);
     drawEditorPreview(canvas);
   });
   tbody.addEventListener('click', (e) => {
     const tr = e.target.closest('[data-i]');
-    if (tr && e.target.closest('[data-rm]')) {
-      ed.slots.splice(Number(tr.dataset.i), 1);
+    if (!tr) return;
+    const idx = Number(tr.dataset.i);
+    if (e.target.closest('[data-rm]')) {
+      ed.slots.splice(idx, 1);
+      if (ed.selected >= ed.slots.length) ed.selected = ed.slots.length - 1;
       renderEditor(box);
+      return;
+    }
+    if (ed.selected !== idx) {
+      ed.selected = idx;
+      syncSelectedControls();
+      drawEditorPreview(canvas);
     }
   });
   box.querySelector('[data-save]').addEventListener('click', async (e) => {
@@ -912,24 +1123,76 @@ function drawEditorPreview(canvas) {
   c.save();
   c.scale(1 / 3, 1 / 3);
   const rOf = (s) => Math.max(0, Math.min(Number(s.r) || 0, s.w / 2, s.h / 2));
-  ed.slots.forEach((s) => {
-    c.fillStyle = 'rgba(139, 92, 246, .45)';
-    roundRectPath(c, s.x, s.y, s.w, s.h, rOf(s));
-    c.fill();
+  const withRot = (s, fn) => {
+    const deg = Number(s.rot) || 0;
+    c.save();
+    if (deg) {
+      const cx = s.x + s.w / 2;
+      const cy = s.y + s.h / 2;
+      c.translate(cx, cy);
+      c.rotate((deg * Math.PI) / 180);
+      c.translate(-cx, -cy);
+    }
+    fn();
+    c.restore();
+  };
+
+  ed.slots.forEach((s, i) => {
+    withRot(s, () => {
+      c.fillStyle = i === ed.selected ? 'rgba(244, 63, 94, .42)' : 'rgba(139, 92, 246, .42)';
+      roundRectPath(c, s.x, s.y, s.w, s.h, rOf(s));
+      c.fill();
+    });
   });
   if (ed.img) c.drawImage(ed.img, 0, 0, W, CANVAS_H);
   ed.slots.forEach((s, i) => {
-    c.strokeStyle = '#7c3aed';
-    c.lineWidth = 6;
-    c.setLineDash([24, 14]);
-    roundRectPath(c, s.x, s.y, s.w, s.h, rOf(s));
-    c.stroke();
-    c.setLineDash([]);
-    c.fillStyle = '#7c3aed';
-    c.font = '800 90px Prompt, sans-serif';
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    c.fillText(String(i + 1), s.x + s.w / 2, s.y + s.h / 2);
+    const isSel = i === ed.selected;
+    const deg = Number(s.rot) || 0;
+    withRot(s, () => {
+      c.strokeStyle = isSel ? '#f43f5e' : '#7c3aed';
+      c.lineWidth = isSel ? 8 : 6;
+      c.setLineDash([24, 14]);
+      roundRectPath(c, s.x, s.y, s.w, s.h, rOf(s));
+      c.stroke();
+      c.setLineDash([]);
+      c.fillStyle = isSel ? '#e11d48' : '#7c3aed';
+      c.font = '800 84px Prompt, sans-serif';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText(String(i + 1), s.x + s.w / 2, s.y + s.h / 2);
+      if (deg) {
+        c.font = '700 34px Prompt, sans-serif';
+        c.fillText(`${deg > 0 ? '+' : ''}${deg}°`, s.x + s.w / 2, s.y + s.h / 2 + 62);
+      }
+
+      // จุดจับหมุนเอียง (ก้านด้านบน) และจุดปรับขนาด (มุมขวาล่าง) ของช่องที่เลือก
+      if (isSel) {
+        const cx = s.x + s.w / 2;
+        const topY = s.y;
+        const handleY = topY - 72;
+        c.strokeStyle = '#f43f5e';
+        c.lineWidth = 6;
+        c.beginPath();
+        c.moveTo(cx, topY);
+        c.lineTo(cx, handleY);
+        c.stroke();
+        // วงกลมจุดหมุน
+        c.fillStyle = '#ffffff';
+        c.beginPath();
+        c.arc(cx, handleY, 26, 0, Math.PI * 2);
+        c.fill();
+        c.stroke();
+        c.fillStyle = '#f43f5e';
+        c.font = '700 28px Prompt, sans-serif';
+        c.fillText('↻', cx, handleY + 2);
+        // จุดปรับขนาดมุมขวาล่าง
+        c.fillStyle = '#ffffff';
+        c.beginPath();
+        c.arc(s.x + s.w, s.y + s.h, 20, 0, Math.PI * 2);
+        c.fill();
+        c.stroke();
+      }
+    });
   });
   c.restore();
 }
@@ -989,7 +1252,7 @@ function detectSlots(img, kind) {
     }
     const bw = maxX - minX + 1;
     const bh = maxY - minY + 1;
-    if (count < w * h * 0.008 || count / (bw * bh) < 0.6) continue; // เล็กเกินไป / ไม่ใช่สี่เหลี่ยม
+    if (count < w * h * 0.008 || count / (bw * bh) < 0.45) continue; // เล็กเกินไป / ไม่ใช่สี่เหลี่ยม (รองรับช่องเอียงด้วย)
     const x = Math.max(0, (minX - 1) * f);
     const y = Math.max(0, (minY - 1) * f);
     out.push({ x, y, w: Math.min(W - x, (bw + 2) * f), h: Math.min(H - y, (bh + 2) * f) });
@@ -1013,9 +1276,11 @@ function detectSlots(img, kind) {
     const cx = Math.round(b.x + b.w / 2);
     const cy = Math.round(b.y + b.h / 2);
     if (!clear(cx, cy)) return { ...b, r: 0 }; // กลางช่องมีลวดลายทับ → ใช้ค่าคร่าว ๆ
-    // Flood fill ภายในกรอบสี่เหลี่ยมของช่อง (แยกรูออกจากพื้นที่โปร่งใสรอบนอก เช่น มุมนอกขอบโค้ง)
+    // Flood fill ภายในกรอบสี่เหลี่ยมของช่อง + เก็บพิกเซลขอบเพื่อคำนวณองศาเอียงอัตโนมัติ
     let L = cx, R = cx, T = cy, B = cy;
     const st = [cy * W + cx];
+    const borderX = [];
+    const borderY = [];
     hole[cy * W + cx] = tag;
     while (st.length) {
       const q = st.pop();
@@ -1025,15 +1290,99 @@ function detectSlots(img, kind) {
       if (qx > R) R = qx;
       if (qy < T) T = qy;
       if (qy > B) B = qy;
-      if (qx > x0 && hole[q - 1] !== tag && clear(qx - 1, qy)) { hole[q - 1] = tag; st.push(q - 1); }
-      if (qx < x1 && hole[q + 1] !== tag && clear(qx + 1, qy)) { hole[q + 1] = tag; st.push(q + 1); }
-      if (qy > y0 && hole[q - W] !== tag && clear(qx, qy - 1)) { hole[q - W] = tag; st.push(q - W); }
-      if (qy < y1 && hole[q + W] !== tag && clear(qx, qy + 1)) { hole[q + W] = tag; st.push(q + W); }
+      let isEdge = false;
+      if (qx > x0 && clear(qx - 1, qy)) { if (hole[q - 1] !== tag) { hole[q - 1] = tag; st.push(q - 1); } } else isEdge = true;
+      if (qx < x1 && clear(qx + 1, qy)) { if (hole[q + 1] !== tag) { hole[q + 1] = tag; st.push(q + 1); } } else isEdge = true;
+      if (qy > y0 && clear(qx, qy - 1)) { if (hole[q - W] !== tag) { hole[q - W] = tag; st.push(q - W); } } else isEdge = true;
+      if (qy < y1 && clear(qx, qy + 1)) { if (hole[q + W] !== tag) { hole[q + W] = tag; st.push(q + W); } } else isEdge = true;
+      if (isEdge) { borderX.push(qx); borderY.push(qy); }
     }
-    if (R - L < 20 || B - T < 20) return { ...b, r: 0 };
+    if (R - L < 20 || B - T < 20) return { ...b, r: 0, rot: 0 };
+
+    // หาสี่เหลี่ยมครอบพื้นที่เล็กสุด (Oriented Bounding Box) เพื่อจับองศาเอียงอัตโนมัติ (-35° ถึง +35°)
+    const stepPts = Math.max(1, Math.floor(borderX.length / 900));
+    const evalAngle = (deg) => {
+      const rad = (deg * Math.PI) / 180;
+      const cos = Math.cos(rad);
+      const sin = Math.sin(rad);
+      let minU = Infinity, maxU = -Infinity, minV = Infinity, maxV = -Infinity;
+      for (let k = 0; k < borderX.length; k += stepPts) {
+        const px = borderX[k];
+        const py = borderY[k];
+        const u = px * cos + py * sin;
+        const v = -px * sin + py * cos;
+        if (u < minU) minU = u;
+        if (u > maxU) maxU = u;
+        if (v < minV) minV = v;
+        if (v > maxV) maxV = v;
+      }
+      const ow = maxU - minU;
+      const oh = maxV - minV;
+      const uc = (minU + maxU) / 2;
+      const vc = (minV + maxV) / 2;
+      return {
+        deg,
+        area: ow * oh,
+        w: ow,
+        h: oh,
+        cx: uc * cos - vc * sin,
+        cy: uc * sin + vc * cos,
+        cos,
+        sin,
+      };
+    };
+
+    const axisBox = evalAngle(0);
+    let best = axisBox;
+    for (let deg = -35; deg <= 35; deg += 1) {
+      const cur = evalAngle(deg);
+      if (cur.area < best.area) best = cur;
+    }
+    for (let deg = best.deg - 1.5; deg <= best.deg + 1.5; deg += 0.5) {
+      const cur = evalAngle(deg);
+      if (cur.area < best.area) best = cur;
+    }
+
+    const isTilted = Math.abs(best.deg) >= 1.5 && best.area < axisBox.area * 0.965;
+    const inHole = (x, y) => {
+      const ix = Math.round(x);
+      const iy = Math.round(y);
+      return ix >= 0 && iy >= 0 && ix < W && iy < H && hole[iy * W + ix] === tag;
+    };
+
+    if (isTilted) {
+      const lim = Math.floor(Math.min(best.w, best.h) / 2);
+      const diagRot = (sx, sy, dx, dy) => {
+        let t = 0;
+        while (t < lim) {
+          const lx = sx + dx * t;
+          const ly = sy + dy * t;
+          const wx = best.cx + lx * best.cos - ly * best.sin;
+          const wy = best.cy + lx * best.sin + ly * best.cos;
+          if (inHole(wx, wy)) break;
+          t++;
+        }
+        return t * (2 + Math.SQRT2);
+      };
+      const hw = best.w / 2;
+      const hh = best.h / 2;
+      const rs = [diagRot(-hw, -hh, 1, 1), diagRot(hw, -hh, -1, 1), diagRot(-hw, hh, 1, -1), diagRot(hw, hh, -1, -1)].sort((a, b2) => a - b2);
+      const rEst = (rs[1] + rs[2]) / 2;
+      const r = rEst < 3 ? 0 : Math.round(rEst) + PAD;
+      const fw = Math.round(best.w + 1 + PAD * 2);
+      const fh = Math.round(best.h + 1 + PAD * 2);
+      return {
+        x: Math.round(best.cx - fw / 2),
+        y: Math.round(best.cy - fh / 2),
+        w: fw,
+        h: fh,
+        r,
+        rot: Math.round(best.deg * 2) / 2,
+      };
+    }
+
     // เดินตามแนวทแยงจากมุมกรอบสี่เหลี่ยมของรูเข้าไปจนเจอรู → t;  รัศมี r = t·(2+√2)
     const lim = Math.floor(Math.min(R - L, B - T) / 2);
-    const inHole = (x, y) => hole[y * W + x] === tag;
     const diag = (sx, sy, dx, dy) => {
       let t = 0;
       while (t < lim && !inHole(sx + dx * t, sy + dy * t)) t++;
@@ -1044,7 +1393,7 @@ function detectSlots(img, kind) {
     const r = rEst < 3 ? 0 : Math.round(rEst) + PAD;
     const x = Math.max(0, L - PAD);
     const y = Math.max(0, T - PAD);
-    return { x, y, w: Math.min(W - x, R - L + 1 + PAD * 2), h: Math.min(H - y, B - T + 1 + PAD * 2), r };
+    return { x, y, w: Math.min(W - x, R - L + 1 + PAD * 2), h: Math.min(H - y, B - T + 1 + PAD * 2), r, rot: 0 };
   });
   return { slots, radius: medianRadius(slots) };
 }

@@ -200,11 +200,21 @@ async function renderUnit(tpl, shots, opts) {
   tpl.slots.forEach((s, i) => {
     if (!shots[i]) return;
     const r = slotRadius(tpl, s);
-    if (r > 0) {
-      // ตัดภาพเป็นมุมโค้งให้ตรงกับรูของกรอบ (กรอบที่รอบช่องโปร่งใส จะไม่เห็นมุมเหลี่ยมโผล่)
+    const deg = Number(s.rot) || 0;
+    if (r > 0 || deg) {
+      // หมุนทั้งภาพและหน้ากากมุมโค้งรอบจุดศูนย์กลางช่อง (รองรับกรอบโพลารอยด์เอียง)
       ctx.save();
-      roundRectPath(ctx, s.x, s.y, s.w, s.h, r);
-      ctx.clip();
+      if (deg) {
+        const cx = s.x + s.w / 2;
+        const cy = s.y + s.h / 2;
+        ctx.translate(cx, cy);
+        ctx.rotate((deg * Math.PI) / 180);
+        ctx.translate(-cx, -cy);
+      }
+      if (r > 0) {
+        roundRectPath(ctx, s.x, s.y, s.w, s.h, r);
+        ctx.clip();
+      }
       drawFilteredCover(ctx, shots[i], s.x, s.y, s.w, s.h, activeFilter);
       ctx.restore();
     } else {
