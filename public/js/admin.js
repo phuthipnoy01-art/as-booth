@@ -1658,7 +1658,7 @@ async function tabSystem(m) {
         row('โดเมน', `<span class="text-ink-600">${esc(location.origin)}</span>`) +
         row(
           'พัฒนาโดย',
-          `<span class="text-ink-700 font-medium">ครูน้อย RAM เต็ม · <a href="https://www.facebook.com/profile.php?id=61591898819391" target="_blank" rel="noopener noreferrer" class="text-pink-600 underline">Facebook</a></span>`,
+          `<a href="https://www.facebook.com/profile.php?id=61591898819391" target="_blank" rel="noopener noreferrer" aria-label="Facebook ครูน้อย RAM เต็ม" class="group inline-flex items-center gap-2 rounded-full bg-pink-50/80 py-1 pl-3 pr-1.5 text-sm ring-1 ring-pink-100 transition hover:bg-white hover:shadow-sm hover:ring-pink-200"><b class="text-gradient font-bold">ครูน้อย RAM เต็ม</b><span class="grid h-6 w-6 place-items-center rounded-full bg-[#1877F2] text-white shadow-sm transition group-hover:scale-110"><svg viewBox="0 0 24 24" class="h-3.5 w-3.5 fill-current" aria-hidden="true"><path d="M13.5 21v-7.5h2.5l.4-3h-2.9V8.6c0-.9.3-1.5 1.5-1.5h1.6V4.4c-.3 0-1.2-.1-2.3-.1-2.3 0-3.8 1.4-3.8 3.9v2.3H8v3h2.5V21h3z"/></svg></span></a>`,
         ),
     )}`;
 
