@@ -7,8 +7,10 @@ import { CANVAS_H, CANVAS_W, FILTERS, SLOT_PRESETS, STRIP_W } from './layouts.js
 import { DEFAULT_SETTINGS, getPath, getSettings, replaceSettings, resetSettings, setSetting } from './settings.js';
 import { deleteCloudTemplate, deleteCustomTemplate, saveCloudTemplate, saveCustomTemplate } from './templates.js';
 import { composeSheet, makePlaceholder, makePrintCanvas, renderTemplatePreview, roundRectPath } from './compositor.js';
+import * as audio from './audio.js';
 import * as camera from './camera.js';
 import { imageBoxMm, printImage, printTestBorder } from './print.js';
+import { buildZipBlob, safeZipName } from './zip.js';
 import { icon } from './icons.js';
 import { $, $$, confirmDialog, downloadBlob, esc, fileStamp, fmtBytes, fmtTime, loadImage, publicUrl, randomString, toast } from './util.js';
 
@@ -25,6 +27,7 @@ let serverPin = (() => {
 let activeTab = 'general';
 let editor = null;
 let galleryCache = null;
+let galleryEventFilter = '';
 let serverSecurity = null;
 const selectedIds = new Set();
 const queueUrls = [];
@@ -54,7 +57,8 @@ const TABS = [
   ['camera', 'กล้อง', 'camera'],
   ['frames', 'กรอบรูป', 'grid'],
   ['print', 'การพิมพ์', 'printer'],
-  ['gallery', 'จัดการภาพบนโฮส', 'image'],
+  ['gallery', 'จัดการภาพ & จอทีวี', 'image'],
+  ['analytics', 'สถิติ & อีเวนต์', 'chart'],
   ['system', 'ระบบ', 'power'],
 ];
 
@@ -282,7 +286,7 @@ function showTab(id) {
   if (v) camera.detachVideo(v);
   const m = main();
   m.scrollTop = 0;
-  ({ general: tabGeneral, camera: tabCamera, frames: tabFrames, print: tabPrint, gallery: tabGallery, system: tabSystem })[id](m);
+  ({ general: tabGeneral, camera: tabCamera, frames: tabFrames, print: tabPrint, gallery: tabGallery, analytics: tabAnalytics, system: tabSystem })[id](m);
 }
 
 // ═════════ Form helpers (data-bind → settings) ═════════
@@ -372,6 +376,11 @@ function tabGeneral(m) {
         row('พักระหว่างภาพ (วินาที)', num('capture.betweenShots', 0.3, 5, 0.1)) +
         row('ฟิลเตอร์เริ่มต้น', sel('defaultFilter', FILTERS.map((f) => [f.id, f.name]))) +
         row('เสียงบี๊บ/ชัตเตอร์', sw('capture.sound')) +
+        row('เสียงพากย์นับถอยหลังภาษาไทย', sw('capture.voice'), 'พากย์ "เตรียมตัว… สาม สอง หนึ่ง ยิ้ม!" สร้างบรรยากาศสนุกหน้าตู้') +
+        row(
+          'สไตล์เสียงพากย์',
+          `<div class="flex items-center gap-2">${sel('capture.voiceStyle', [['fun', 'สนุกสนาน ("เตรียมตัวนะ… ยิ้มกว้าง ๆ!")'], ['polite', 'สุภาพ ("เตรียมตัวครับ… ยิ้มครับ")'], ['short', 'กระชับ ("เตรียมตัว… สาม สอง หนึ่ง ยิ้ม!")']])}<button type="button" class="btn btn-secondary btn-sm shrink-0" data-test-voice>${icon('volume', 'w-4 h-4 text-rose-500')} ทดสอบ</button></div>`,
+        ) +
         row('ระดับเสียง', range('capture.volume', 0, 1, 0.1, '')) +
         row('Screen Flash (จอขาววาบเพิ่มแสง)', sw('capture.flash')) +
         row('เพิ่มความคมภาพจากกล้อง', sw('capture.sharpen'), 'เว็บแคมส่วนใหญ่ภาพนุ่ม ช่วยให้ภาพดูชัดขึ้น (ปิดถ้าเห็นนอยส์มาก)') +
@@ -403,6 +412,12 @@ function tabGeneral(m) {
         row('Public URL สำหรับ QR', txt('delivery.publicBaseUrl', 'placeholder="เว้นว่าง = ใช้โดเมนปัจจุบัน"'), 'เช่น https://photo.example.com'),
     )}`;
   bindForm(m);
+  m.querySelector('[data-test-voice]')?.addEventListener('click', () => {
+    audio.configureAudio(S().capture);
+    audio.unlockAudio();
+    const ok = audio.testVoiceSample();
+    if (!ok) toast('เบราว์เซอร์นี้ไม่รองรับเสียงพากย์ Speech Synthesis', 'warn');
+  });
   m.querySelector('[data-sync]').addEventListener('click', async () => {
     try {
       const s = S();
@@ -1097,13 +1112,13 @@ function renderPrintPreview(box, info) {
   info.textContent = `ขนาดภาพที่พิมพ์ ≈ ${b.w.toFixed(1)} x ${b.h.toFixed(1)} mm · ขอบซ้าย/ขวา ≈ ${((cells[0].w - b.w) / 2).toFixed(1)} mm · บน/ล่าง ≈ ${((cells[0].h - b.h) / 2).toFixed(1)} mm${note}`;
 }
 
-// ═════════ Tab: จัดการภาพบนโฮส (R2 Gallery & Deletion) ═════════
+// ═════════ Tab: จัดการภาพ & จอทีวี (R2 Gallery, Live TV Controls & Deletion) ═════════
 function tabGallery(m) {
   m.innerHTML = `
     <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h2 class="text-3xl font-bold">จัดการภาพบนโฮส</h2>
-        <p class="mt-1 text-sm text-ink-500">ดูขนาดไฟล์ ซ่อน/แสดงบนจอประชาสัมพันธ์ ตั้งค่าแกลเลอรีสาธารณะ และลบภาพบน Cloudflare R2 ถาวร</p>
+        <h2 class="text-3xl font-bold">จัดการภาพ & จอทีวี</h2>
+        <p class="mt-1 text-sm text-ink-500">คุมข้อความประกาศ/สุ่มผู้โชคดีบนจอทีวี, ตั้งค่าแกลเลอรีสาธารณะ, โหลด ZIP และลบภาพบน R2</p>
       </div>
       <div class="flex flex-wrap gap-2">
         <a href="/gallery" target="_blank" rel="noopener" class="btn btn-soft btn-sm">${icon('image', 'w-4 h-4')} เปิด /gallery</a>
@@ -1112,11 +1127,16 @@ function tabGallery(m) {
         <a href="/display?mode=grid" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">${icon('grid', 'w-4 h-4')} Grid Wall</a>
       </div>
     </div>
+    <div data-display-cfg class="mb-4 rounded-2xl bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)] ring-1 ring-black/[0.06]"></div>
     <div data-pub-cfg class="mb-4 rounded-2xl bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)] ring-1 ring-black/[0.06]"></div>
     <div class="mb-4 flex flex-wrap items-end gap-3 rounded-2xl bg-ink-50/90 p-4 ring-1 ring-black/[0.06]">
       <div>
         <label class="label">Admin PIN ของเซิร์ฟเวอร์ (ADMIN_PIN)</label>
-        <input type="password" class="input w-64" data-pin autocomplete="off" placeholder="ใส่ ADMIN_PIN แล้วกดโหลด" />
+        <input type="password" class="input w-56" data-pin autocomplete="off" placeholder="ใส่ ADMIN_PIN แล้วกดโหลด" />
+      </div>
+      <div>
+        <label class="label">อัลบั้มที่แสดง</label>
+        <select class="input w-52" data-ev-filter><option value="">อัลบั้มที่ใช้งานอยู่</option><option value="all">ทุกอัลบั้มรวมกัน</option></select>
       </div>
       <button class="btn btn-dark btn-sm h-11" data-load>${icon('refresh', 'w-4 h-4')} โหลดรายการภาพ</button>
       <div class="ml-auto flex flex-wrap gap-3 text-sm" data-stats></div>
@@ -1133,12 +1153,104 @@ function tabGallery(m) {
   pinInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') loadGallery(m);
   });
+  const evSelect = m.querySelector('[data-ev-filter]');
+  evSelect.addEventListener('change', () => {
+    galleryEventFilter = evSelect.value;
+    loadGallery(m);
+  });
   m.querySelector('[data-load]').addEventListener('click', () => loadGallery(m));
   m.querySelector('[data-gallery-qr]').addEventListener('click', () => showGalleryQrModal());
+  renderDisplayControls(m.querySelector('[data-display-cfg]'));
   renderPublicGallerySettings(m.querySelector('[data-pub-cfg]'));
   renderQueue(m.querySelector('[data-queue]'));
-  if (galleryCache) renderGallery(m, galleryCache);
-  else loadGallery(m);
+  if (galleryCache) {
+    populateEventFilter(m, galleryCache.config, galleryCache.eventCounts);
+    renderGallery(m, galleryCache);
+  } else {
+    loadGallery(m);
+  }
+}
+
+function populateEventFilter(m, cfg, counts = {}) {
+  const selEl = m.querySelector('[data-ev-filter]');
+  if (!selEl || !cfg?.events) return;
+  const active = cfg.activeEventId || 'default';
+  const opts = [
+    `<option value="">อัลบั้มปัจจุบัน (${esc(cfg.events.find((e) => e.id === active)?.name || cfg.eventName)})</option>`,
+    ...cfg.events.map((ev) => `<option value="${esc(ev.id)}">${esc(ev.name)} (${counts[ev.id] || 0})${ev.id === active ? ' ★' : ''}</option>`),
+    `<option value="all">ทุกอัลบั้มรวมกัน</option>`,
+  ];
+  selEl.innerHTML = opts.join('');
+  selEl.value = galleryEventFilter;
+}
+
+async function renderDisplayControls(box) {
+  if (!box) return;
+  box.innerHTML = `<p class="text-sm text-ink-400">กำลังโหลดแผงควบคุมจอทีวี…</p>`;
+  let cfg = { displayAnnouncement: '', displayShowGalleryQr: false };
+  try {
+    const res = await fetch('/api/config', { cache: 'no-store' });
+    const d = await res.json();
+    if (d?.config) cfg = d.config;
+  } catch {
+    /* ignore */
+  }
+  box.innerHTML = `
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <div class="flex flex-wrap items-center gap-2 font-bold text-ink-950">
+          ${icon('megaphone', 'w-4 h-4 text-rose-500')} ควบคุมจอทีวีประชาสัมพันธ์ (<code>/display</code>) แบบเรียลไทม์
+        </div>
+        <p class="mt-0.5 text-xs text-ink-500">ขึ้นข้อความประกาศสด, โชว์ QR แกลเลอรีรวมทั้งงาน หรือสั่งสุ่มผู้โชคดี (Lucky Draw) บนจอทีวีได้ทันที</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" class="btn btn-primary btn-sm rounded-full" data-lucky-trigger>${icon('trophy', 'w-4 h-4')} สุ่มผู้โชคดีบนจอทีวี</button>
+        <a href="/display?draw=1" target="_blank" rel="noopener" class="btn btn-secondary btn-sm rounded-full">${icon('external', 'w-3.5 h-3.5')} เปิดจอสุ่มทันที</a>
+      </div>
+    </div>
+    <div class="mt-3.5 flex flex-wrap items-end gap-2.5 border-t border-ink-100 pt-3.5">
+      <div class="min-w-[16rem] flex-1">
+        <label class="label !text-xs">ข้อความประกาศวิ่ง / แบนเนอร์บนจอทีวี (เว้นว่างเพื่อซ่อน)</label>
+        <input type="text" maxlength="160" class="input input-sm h-9" data-ann-input value="${esc(cfg.displayAnnouncement || '')}" placeholder="เช่น 🎉 กิจกรรมจับรางวัลเริ่มเวลา 14:00 น. · แวะถ่ายรูปรับสิทธิ์ลุ้นรางวัลฟรี!" />
+      </div>
+      <button type="button" class="btn btn-dark btn-sm h-9" data-ann-save>${icon('save', 'w-4 h-4')} อัปเดตประกาศ</button>
+      ${cfg.displayAnnouncement ? `<button type="button" class="btn btn-secondary btn-sm h-9 text-rose-600" data-ann-clear>ซ่อนประกาศ</button>` : ''}
+    </div>
+    <div class="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-ink-100 pt-3">
+      <label class="flex cursor-pointer items-center gap-2.5 text-sm font-medium text-ink-800">
+        <input type="checkbox" class="switch" data-show-gal-qr ${cfg.displayShowGalleryQr ? 'checked' : ''} />
+        แสดงกล่อง QR "ดูแกลเลอรีรวมทั้งงาน (/gallery)" มุมซ้ายล่างของจอทีวี
+      </label>
+      <span class="text-xs text-ink-400">จอทีวีจะอัปเดตอัตโนมัติในรอบถัดไป (~10–15 วิ)</span>
+    </div>`;
+
+  const saveDisplayCfg = async (payload, okMsg) => {
+    try {
+      await adminApi('/api/config', { method: 'PUT', body: payload });
+      toast(okMsg, 'success');
+      renderDisplayControls(box);
+    } catch (err) {
+      toast(`อัปเดตไม่สำเร็จ: ${err.message}`, 'error', 4000);
+    }
+  };
+  box.querySelector('[data-ann-save]').addEventListener('click', () => {
+    saveDisplayCfg({ displayAnnouncement: box.querySelector('[data-ann-input]').value.trim() }, 'อัปเดตข้อความประกาศบนจอทีวีแล้ว ✓');
+  });
+  box.querySelector('[data-ann-clear]')?.addEventListener('click', () => {
+    saveDisplayCfg({ displayAnnouncement: '' }, 'ซ่อนข้อความประกาศแล้ว ✓');
+  });
+  box.querySelector('[data-show-gal-qr]').addEventListener('change', (e) => {
+    saveDisplayCfg({ displayShowGalleryQr: e.target.checked }, e.target.checked ? 'เปิด QR แกลเลอรีรวมบนจอทีวีแล้ว ✓' : 'ปิด QR แกลเลอรีรวมแล้ว ✓');
+  });
+  box.querySelector('[data-lucky-trigger]').addEventListener('click', async () => {
+    const ok = await confirmDialog({
+      title: 'เริ่มสุ่มผู้โชคดี (Lucky Draw) บนจอทีวี?',
+      message: 'จอประชาสัมพันธ์ (/display) ที่เปิดอยู่ทั้งหมดจะแสดงแอนิเมชันหมุนสุ่มและประกาศรายชื่อผู้โชคดีจากภาพถ่ายในงานทันที',
+      okText: 'เริ่มสุ่มรางวัลเลย!',
+    });
+    if (!ok) return;
+    saveDisplayCfg({ triggerLuckyDraw: true }, 'ส่งสัญญาณสุ่มผู้โชคดีไปที่จอทีวีแล้ว! 🎉');
+  });
 }
 
 async function renderPublicGallerySettings(box) {
@@ -1322,13 +1434,15 @@ async function loadGallery(m) {
   if (bulk) bulk.hidden = true;
   list.innerHTML = `<p class="col-span-full text-ink-500">กำลังโหลดรายการภาพจากโฮส…</p>`;
   try {
-    galleryCache = await adminApi('/api/gallery?all=1&limit=500');
+    const qs = galleryEventFilter ? `&event=${encodeURIComponent(galleryEventFilter)}` : '';
+    galleryCache = await adminApi(`/api/gallery?all=1&limit=1000${qs}`);
     try {
       if (serverPin) sessionStorage.setItem('asbooth.serverPin', serverPin);
     } catch {
       /* ignore */
     }
     selectedIds.clear();
+    populateEventFilter(m, galleryCache.config, galleryCache.eventCounts);
     renderGallery(m, galleryCache);
   } catch (err) {
     const isUnset = /ADMIN_PIN/.test(err.message) && /ยังไม่ได้ตั้งค่า/.test(err.message);
@@ -1362,10 +1476,13 @@ function renderBulkBar(m, data) {
 
   bulk.hidden = false;
   bulk.innerHTML = `
-    <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white/90 px-4 py-3 shadow-sm ring-1 ring-ink-100">
+    <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white px-4 py-3 shadow-[0_1px_3px_rgba(15,23,42,0.04)] ring-1 ring-black/[0.06]">
       <div class="flex flex-wrap items-center gap-2">
         <button class="btn btn-secondary btn-sm" data-sel-all>
           ${icon(allSelected ? 'x' : 'check', 'w-4 h-4')} ${allSelected ? 'ยกเลิกเลือกทั้งหมด' : `เลือกทั้งหมด (${data.items.length})`}
+        </button>
+        <button class="btn btn-dark btn-sm" data-zip-export>
+          ${icon('archive', 'w-4 h-4')} ${count ? `โหลด ZIP ที่เลือก (${count})` : `โหลด ZIP ทั้งหมด (${data.items.length})`}
         </button>
         <button class="btn btn-danger btn-sm" data-del-sel ${count ? '' : 'disabled'}>
           ${icon('trash', 'w-4 h-4')} ลบที่เลือก${count ? ` (${count} ภาพ${selectedBytes ? ` · ${fmtBytes(selectedBytes)}` : ''})` : ''}
@@ -1376,6 +1493,12 @@ function renderBulkBar(m, data) {
         <button class="btn btn-sm bg-rose-50 text-rose-700 ring-1 ring-rose-200 hover:bg-rose-100" data-del-all>${icon('trash', 'w-4 h-4')} ล้างภาพทั้งหมดบนโฮส</button>
       </div>
     </div>`;
+
+  bulk.querySelector('[data-zip-export]').addEventListener('click', () => {
+    const targets = count ? data.items.filter((x) => selectedIds.has(x.id)) : data.items;
+    const evName = data.config?.events?.find((e) => e.id === data.eventId)?.name || data.config?.eventName || S().eventName;
+    exportPhotosZip(targets, evName);
+  });
 
   bulk.querySelector('[data-sel-all]').addEventListener('click', () => {
     if (allSelected) selectedIds.clear();
@@ -1586,6 +1709,404 @@ async function renderQueue(box) {
       const ext = it.blob?.type === 'image/webp' ? 'webp' : 'jpg';
       setTimeout(() => downloadBlob(it.blob, `AS-Booth_${fileStamp(new Date(it.meta.createdAt))}_${it.id.slice(-4)}.${ext}`), i * 300);
     });
+  });
+}
+
+// ═════════ Bulk ZIP Export (ดึงภาพจาก R2 แล้วแพ็กเป็นไฟล์ .zip ในเบราว์เซอร์) ═════════
+async function exportPhotosZip(items, albumName = 'AS-Booth') {
+  if (!items?.length) return toast('ยังไม่มีภาพสำหรับส่งออก', 'warn');
+  let cancelled = false;
+  const modal = document.createElement('div');
+  modal.className = 'fixed inset-0 z-[310] grid place-items-center bg-ink-950/65 p-6 backdrop-blur-sm animate-fade-in';
+  modal.innerHTML = `
+    <div class="card w-full max-w-md p-7 text-center animate-pop-in">
+      <div class="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-ink-900 text-white shadow-md">${icon('archive', 'w-7 h-7')}</div>
+      <h3 class="mt-4 text-xl font-bold text-ink-950">กำลังเตรียมไฟล์ ZIP…</h3>
+      <p class="mt-1 text-sm text-ink-500" data-zip-msg>กำลังดึงภาพ 0 / ${items.length} ภาพ</p>
+      <div class="mt-4 h-2 overflow-hidden rounded-full bg-ink-100">
+        <div class="h-full w-0 bg-brand transition-all duration-150" data-zip-bar></div>
+      </div>
+      <p class="mt-2 text-xs tabular-nums text-ink-400" data-zip-bytes>0 KB</p>
+      <button type="button" class="btn btn-secondary btn-sm mt-5 rounded-full" data-zip-cancel>ยกเลิก</button>
+    </div>`;
+  document.body.appendChild(modal);
+  modal.querySelector('[data-zip-cancel]').addEventListener('click', () => {
+    cancelled = true;
+    modal.remove();
+  });
+
+  const msgEl = modal.querySelector('[data-zip-msg]');
+  const barEl = modal.querySelector('[data-zip-bar]');
+  const bytesEl = modal.querySelector('[data-zip-bytes]');
+  const entries = [];
+  const usedNames = new Set();
+  let totalBytes = 0;
+  let failed = 0;
+
+  // โหลดแบบแบ่งรอบละ 4 ภาพ เพื่อให้ไวและไม่ค้างเบราว์เซอร์
+  const CONCURRENCY = 4;
+  let cursor = 0;
+  let done = 0;
+  const worker = async () => {
+    while (cursor < items.length && !cancelled) {
+      const it = items[cursor++];
+      try {
+        const res = await fetch(it.url, { cache: 'force-cache' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const ct = res.headers.get('Content-Type') || '';
+        const ext = ct.includes('webp') ? 'webp' : 'jpg';
+        const buf = new Uint8Array(await res.arrayBuffer());
+        const d = new Date(it.createdAt || Date.now());
+        const hhmm = Number.isNaN(d.getTime()) ? '' : `${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`;
+        const seqStr = String(it.seq || cursor).padStart(3, '0');
+        const nickPart = it.nickname ? `_${safeZipName(it.nickname, '')}` : '';
+        let name = `${seqStr}${nickPart}${hhmm ? `_${hhmm}` : ''}.${ext}`;
+        let suffix = 1;
+        while (usedNames.has(name)) {
+          name = `${seqStr}${nickPart}_${++suffix}.${ext}`;
+        }
+        usedNames.add(name);
+        entries.push({ name, data: buf, date: d });
+        totalBytes += buf.byteLength;
+      } catch {
+        failed += 1;
+      } finally {
+        done += 1;
+        if (!cancelled) {
+          msgEl.textContent = `กำลังดึงภาพ ${done} / ${items.length} ภาพ`;
+          barEl.style.width = `${Math.round((done / items.length) * 100)}%`;
+          bytesEl.textContent = fmtBytes(totalBytes);
+        }
+      }
+    }
+  };
+
+  await Promise.all(Array.from({ length: Math.min(CONCURRENCY, items.length) }, worker));
+  if (cancelled) return;
+  if (!entries.length) {
+    modal.remove();
+    return toast('ดึงภาพสำหรับสร้าง ZIP ไม่สำเร็จ', 'error', 4000);
+  }
+  msgEl.textContent = 'กำลังรวมไฟล์ ZIP…';
+  entries.sort((a, b) => a.name.localeCompare(b.name));
+  const zipBlob = buildZipBlob(entries);
+  modal.remove();
+  const stamp = fileStamp();
+  downloadBlob(zipBlob, `${safeZipName(albumName, 'AS-Booth')}_${stamp}.zip`);
+  toast(`ดาวน์โหลด ZIP แล้ว (${entries.length} ภาพ · ${fmtBytes(zipBlob.size)})${failed ? ` · ข้าม ${failed} ภาพ` : ''} ✓`, 'success', 4000);
+}
+
+// ═════════ Tab: สถิติ & อีเวนต์ (Event Analytics + Multi-Event Albums + Bulk ZIP) ═════════
+async function tabAnalytics(m) {
+  m.innerHTML = `
+    <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 class="text-3xl font-bold">สถิติ & อีเวนต์</h2>
+        <p class="mt-1 text-sm text-ink-500">สลับอัลบั้มแยกตามงาน, ดาวน์โหลดรูปทั้งงานเป็น .zip และดูสรุปสถิติสำหรับทำรายงาน</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" class="btn btn-secondary btn-sm" data-an-refresh>${icon('refresh', 'w-4 h-4')} รีเฟรชข้อมูล</button>
+      </div>
+    </div>
+    <div data-an-body class="space-y-6">
+      <p class="text-sm text-ink-500">กำลังโหลดข้อมูลอีเวนต์และสถิติจากโฮส…</p>
+    </div>`;
+
+  const loadAnalytics = async () => {
+    const body = m.querySelector('[data-an-body]');
+    try {
+      const qs = galleryEventFilter ? `&event=${encodeURIComponent(galleryEventFilter)}` : '';
+      const data = await adminApi(`/api/gallery?all=1&limit=1000${qs}`);
+      galleryCache = data;
+      renderAnalyticsBody(m, body, data, loadAnalytics);
+    } catch (err) {
+      body.innerHTML = `
+        <div class="rounded-2xl bg-rose-50 p-5 text-rose-800 ring-1 ring-rose-200">
+          <b class="flex items-center gap-2">${icon('alert', 'w-5 h-5')} โหลดสถิติไม่สำเร็จ: ${esc(err.message)}</b>
+          <p class="mt-1.5 text-sm text-rose-700">กรุณาตรวจสอบ <b>ADMIN_PIN</b> ในแท็บ "จัดการภาพ & จอทีวี" หรือเข้าสู่ระบบด้วย ADMIN_PIN ของโฮส</p>
+        </div>`;
+    }
+  };
+
+  m.querySelector('[data-an-refresh]').addEventListener('click', loadAnalytics);
+  loadAnalytics();
+}
+
+function renderAnalyticsBody(m, body, data, reload) {
+  const cfg = data.config || {};
+  const events = Array.isArray(cfg.events) && cfg.events.length ? cfg.events : [{ id: 'default', name: cfg.eventName || S().eventName }];
+  const activeId = cfg.activeEventId || 'default';
+  const counts = data.eventCounts || {};
+  const activeEvent = events.find((e) => e.id === (data.eventId === 'all' ? activeId : data.eventId)) || events[0];
+  const items = data.items || [];
+
+  // คำนวณสถิติรายชั่วโมง / กรอบรูป / ฟิลเตอร์
+  const byHour = new Map();
+  const byLayout = new Map();
+  const byFilter = new Map();
+  for (const it of items) {
+    const d = new Date(it.createdAt);
+    if (!Number.isNaN(d.getTime())) {
+      const h = d.getHours();
+      byHour.set(h, (byHour.get(h) || 0) + 1);
+    }
+    const lay = it.layout || 'ไม่ระบุ';
+    byLayout.set(lay, (byLayout.get(lay) || 0) + 1);
+    const flt = it.filter || 'ไม่ระบุ';
+    byFilter.set(flt, (byFilter.get(flt) || 0) + 1);
+  }
+
+  const tplMap = new Map((ctx.getTemplates() || []).map((t) => [t.id, t.name]));
+  const fltMap = new Map(FILTERS.map((f) => [f.id, f.name]));
+
+  const hoursSorted = [...byHour.entries()].sort((a, b) => a[0] - b[0]);
+  const peakEntry = [...byHour.entries()].sort((a, b) => b[1] - a[1])[0];
+  const peakLabel = peakEntry ? `${String(peakEntry[0]).padStart(2, '0')}:00–${String((peakEntry[0] + 1) % 24).padStart(2, '0')}:00 น.` : '—';
+  const maxHourVal = Math.max(1, ...hoursSorted.map(([, v]) => v));
+
+  const topLayouts = [...byLayout.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const topFilters = [...byFilter.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
+
+  const renderRankBars = (rows, labelMap) =>
+    rows.length
+      ? rows
+          .map(([key, cnt]) => {
+            const pct = items.length ? Math.round((cnt / items.length) * 100) : 0;
+            const name = labelMap.get(key) || (key === 'ไม่ระบุ' ? 'ภาพก่อนอัปเดตสถิติ' : key);
+            return `
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-xs sm:text-sm">
+                <span class="truncate font-medium text-ink-800">${esc(name)}</span>
+                <span class="shrink-0 tabular-nums text-ink-500"><b class="text-ink-900">${cnt}</b> ภาพ (${pct}%)</span>
+              </div>
+              <div class="h-2 overflow-hidden rounded-full bg-ink-100">
+                <div class="h-full rounded-full bg-brand" style="width:${Math.max(4, pct)}%"></div>
+              </div>
+            </div>`;
+          })
+          .join('')
+      : `<p class="text-sm text-ink-400">ยังไม่มีข้อมูล</p>`;
+
+  body.innerHTML = `
+    <!-- 1) สลับหลายอีเวนต์ / แยกอัลบั้ม -->
+    <section class="rounded-2xl bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] ring-1 ring-black/[0.06]">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 class="flex items-center gap-2 text-base font-bold text-ink-950">${icon('folder', 'w-4 h-4 text-rose-500')} อัลบั้ม / อีเวนต์ทั้งหมด (Multi-Event)</h3>
+          <p class="mt-0.5 text-xs text-ink-500">แยกอัลบั้มตามงานได้โดยไม่ต้องลบรูปเก่า — ตู้ถ่ายรูป จอทีวี และ /gallery จะใช้เฉพาะอัลบั้มที่เลือกใช้งานอยู่</p>
+        </div>
+        <span class="chip bg-ink-100 px-3 py-1 text-xs text-ink-700">รวมทุกงาน <b>${data.allTotal ?? data.total}</b> ภาพ · ${fmtBytes(data.allBytes ?? data.totalBytes)}</span>
+      </div>
+
+      <div class="mt-4 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+        ${events
+          .map((ev) => {
+            const isActive = ev.id === activeId;
+            const n = counts[ev.id] || 0;
+            return `
+            <div class="flex flex-col justify-between gap-3 rounded-2xl p-3.5 transition ${isActive ? 'bg-ink-950 text-white shadow-md' : 'bg-ink-50/90 text-ink-900 ring-1 ring-black/[0.06]'}">
+              <div>
+                <div class="flex items-start justify-between gap-2">
+                  <b class="line-clamp-2 text-sm font-bold leading-snug">${esc(ev.name)}</b>
+                  ${isActive ? `<span class="shrink-0 rounded-full bg-rose-500 px-2 py-0.5 text-[10px] font-bold text-white">ใช้งานอยู่</span>` : ''}
+                </div>
+                <div class="mt-1 text-xs ${isActive ? 'text-white/65' : 'text-ink-500'}">${n.toLocaleString('th-TH')} ภาพ</div>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                ${
+                  isActive
+                    ? `<button type="button" class="btn btn-glass btn-sm h-8 flex-1 text-xs" data-ev-zip="${esc(ev.id)}">${icon('archive', 'w-3.5 h-3.5')} โหลด ZIP</button>`
+                    : `<button type="button" class="btn btn-dark btn-sm h-8 flex-1 text-xs" data-ev-switch="${esc(ev.id)}">สลับมาใช้งาน</button>
+                       <button type="button" class="btn btn-secondary btn-sm h-8 px-2.5 text-xs" data-ev-zip="${esc(ev.id)}" title="โหลด ZIP อัลบั้มนี้">${icon('archive', 'w-3.5 h-3.5')}</button>`
+                }
+                ${ev.id !== 'default' ? `<button type="button" class="btn btn-sm h-8 px-2.5 text-xs ${isActive ? 'bg-white/10 text-rose-300 hover:bg-white/20' : 'bg-rose-50 text-rose-600 hover:bg-rose-100'}" data-ev-del="${esc(ev.id)}" title="ซ่อน/ลบชื่ออัลบั้ม">${icon('trash', 'w-3.5 h-3.5')}</button>` : ''}
+              </div>
+            </div>`;
+          })
+          .join('')}
+      </div>
+
+      <form class="mt-4 flex flex-wrap items-end gap-2.5 border-t border-ink-100 pt-4" data-ev-create>
+        <div class="min-w-[13rem] flex-1">
+          <label class="label !text-xs">สร้างอีเวนต์ / อัลบั้มใหม่</label>
+          <input type="text" maxlength="80" required class="input input-sm h-9" data-ev-new-name placeholder="เช่น วันวิทยาศาสตร์ 2569 · งานปัจฉิมนิเทศ" />
+        </div>
+        <div class="min-w-[12rem] flex-1">
+          <label class="label !text-xs">คำโปรยรอง (ไม่บังคับ)</label>
+          <input type="text" maxlength="120" class="input input-sm h-9" data-ev-new-sub placeholder="เช่น ยิ้มกว้าง ๆ แล้วมาถ่ายรูปกัน!" />
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm h-9 rounded-xl">${icon('plus', 'w-4 h-4')} สร้างและสลับทันที</button>
+      </form>
+    </section>
+
+    <!-- 2) KPI Cards + Export Report / ZIP -->
+    <section class="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+      <div class="rounded-2xl bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)] ring-1 ring-black/[0.06]">
+        <div class="text-xs font-medium text-ink-400">ภาพทั้งหมดในงานนี้</div>
+        <div class="mt-1.5 text-3xl font-extrabold tabular-nums text-ink-950">${data.total.toLocaleString('th-TH')}</div>
+        <div class="mt-1 truncate text-xs text-ink-500">${esc(activeEvent?.name || '')}</div>
+      </div>
+      <div class="rounded-2xl bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)] ring-1 ring-black/[0.06]">
+        <div class="text-xs font-medium text-ink-400">แสดงบนจอ / ซ่อน</div>
+        <div class="mt-1.5 text-3xl font-extrabold tabular-nums text-emerald-600">${data.visible} <span class="text-base font-medium text-ink-400">/ ${data.hidden} ซ่อน</span></div>
+        <div class="mt-1 text-xs text-ink-500">พร้อมโชว์บน /display และ /gallery</div>
+      </div>
+      <div class="rounded-2xl bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)] ring-1 ring-black/[0.06]">
+        <div class="text-xs font-medium text-ink-400">ขนาดไฟล์รวม</div>
+        <div class="mt-1.5 text-3xl font-extrabold tabular-nums text-ink-950">${fmtBytes(data.totalBytes || 0)}</div>
+        <div class="mt-1 text-xs text-ink-500">เฉลี่ย ${data.total ? fmtBytes((data.totalBytes || 0) / data.total) : '0 KB'} / ภาพ</div>
+      </div>
+      <div class="rounded-2xl bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)] ring-1 ring-black/[0.06]">
+        <div class="text-xs font-medium text-ink-400">ช่วงเวลายอดฮิต (Peak)</div>
+        <div class="mt-1.5 text-xl font-extrabold tabular-nums text-rose-600">${esc(peakLabel)}</div>
+        <div class="mt-1 text-xs text-ink-500">${peakEntry ? `${peakEntry[1]} ภาพในช่วงนี้` : 'ยังไม่มีข้อมูลเวลา'}</div>
+      </div>
+    </section>
+
+    <!-- 3) กราฟรายชั่วโมง + ปุ่มส่งออก ZIP / สรุปรายงาน -->
+    <section class="rounded-2xl bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] ring-1 ring-black/[0.06]">
+      <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 class="flex items-center gap-2 text-base font-bold text-ink-950">${icon('chart', 'w-4 h-4 text-rose-500')} ยอดถ่ายภาพรายชั่วโมง</h3>
+          <p class="text-xs text-ink-500">จำนวนผู้ร่วมถ่ายภาพแยกตามช่วงเวลาในงาน</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" class="btn btn-secondary btn-sm rounded-full" data-copy-report>${icon('save', 'w-4 h-4')} คัดลอกสรุปรายงาน</button>
+          <button type="button" class="btn btn-dark btn-sm rounded-full" data-an-zip ${items.length ? '' : 'disabled'}>${icon('archive', 'w-4 h-4')} โหลด ZIP ทั้งงาน (${items.length})</button>
+        </div>
+      </div>
+      ${
+        hoursSorted.length
+          ? `<div class="flex h-44 items-end gap-2 overflow-x-auto pb-1 pt-4">
+              ${hoursSorted
+                .map(([h, cnt]) => {
+                  const pct = Math.max(10, Math.round((cnt / maxHourVal) * 100));
+                  return `
+                  <div class="flex min-w-[3.2rem] flex-1 flex-col items-center gap-1.5">
+                    <span class="text-xs font-bold tabular-nums text-ink-700">${cnt}</span>
+                    <div class="flex h-28 w-full max-w-[2.5rem] items-end rounded-t-xl bg-ink-100/80 p-0.5">
+                      <div class="w-full rounded-t-lg bg-brand transition-all" style="height:${pct}%"></div>
+                    </div>
+                    <span class="text-[11px] font-medium tabular-nums text-ink-400">${String(h).padStart(2, '0')}:00</span>
+                  </div>`;
+                })
+                .join('')}
+            </div>`
+          : `<p class="rounded-xl bg-ink-50 py-8 text-center text-sm text-ink-400">ยังไม่มีภาพในอัลบั้มนี้</p>`
+      }
+    </section>
+
+    <!-- 4) กรอบยอดนิยม & ฟิลเตอร์ยอดนิยม -->
+    <section class="grid gap-5 lg:grid-cols-2">
+      <div class="rounded-2xl bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] ring-1 ring-black/[0.06]">
+        <h3 class="mb-4 flex items-center gap-2 text-base font-bold text-ink-950">${icon('grid', 'w-4 h-4 text-ink-600')} กรอบรูปยอดนิยม</h3>
+        <div class="space-y-3">${renderRankBars(topLayouts, tplMap)}</div>
+      </div>
+      <div class="rounded-2xl bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] ring-1 ring-black/[0.06]">
+        <h3 class="mb-4 flex items-center gap-2 text-base font-bold text-ink-950">${icon('palette', 'w-4 h-4 text-rose-500')} ฟิลเตอร์ยอดนิยม</h3>
+        <div class="space-y-3">${renderRankBars(topFilters, fltMap)}</div>
+      </div>
+    </section>`;
+
+  // Events: สร้างอีเวนต์ใหม่
+  body.querySelector('[data-ev-create]').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const name = body.querySelector('[data-ev-new-name]').value.trim();
+    const subtitle = body.querySelector('[data-ev-new-sub]').value.trim();
+    if (!name) return;
+    try {
+      const res = await adminApi('/api/config', { method: 'PUT', body: { createEvent: { name, subtitle: subtitle || undefined } } });
+      setSetting('eventName', res.config.eventName);
+      if (res.config.subtitle) setSetting('subtitle', res.config.subtitle);
+      galleryEventFilter = '';
+      galleryCache = null;
+      toast(`สร้างและสลับไปใช้อัลบั้ม "${name}" แล้ว ✓`, 'success');
+      reload();
+    } catch (err) {
+      toast(`สร้างไม่สำเร็จ: ${err.message}`, 'error', 4000);
+    }
+  });
+
+  // Events: สลับอัลบั้ม / โหลด ZIP รายอัลบั้ม / ลบชื่ออัลบั้ม
+  body.addEventListener('click', async (e) => {
+    const swBtn = e.target.closest('[data-ev-switch]');
+    if (swBtn) {
+      const id = swBtn.dataset.evSwitch;
+      try {
+        const res = await adminApi('/api/config', { method: 'PUT', body: { activeEventId: id } });
+        setSetting('eventName', res.config.eventName);
+        if (res.config.subtitle) setSetting('subtitle', res.config.subtitle);
+        galleryEventFilter = '';
+        galleryCache = null;
+        toast(`สลับไปใช้อัลบั้ม "${res.config.eventName}" แล้ว ✓`, 'success');
+        reload();
+      } catch (err) {
+        toast(`สลับไม่สำเร็จ: ${err.message}`, 'error', 4000);
+      }
+      return;
+    }
+
+    const zipEvBtn = e.target.closest('[data-ev-zip]');
+    if (zipEvBtn) {
+      const evId = zipEvBtn.dataset.evZip;
+      const evObj = events.find((x) => x.id === evId);
+      try {
+        const d = evId === data.eventId ? data : await adminApi(`/api/gallery?all=1&limit=1000&event=${encodeURIComponent(evId)}`);
+        exportPhotosZip(d.items || [], evObj?.name || 'AS-Booth');
+      } catch (err) {
+        toast(`โหลดรายการภาพไม่สำเร็จ: ${err.message}`, 'error', 4000);
+      }
+      return;
+    }
+
+    const delBtn = e.target.closest('[data-ev-del]');
+    if (delBtn) {
+      const evId = delBtn.dataset.evDel;
+      const evObj = events.find((x) => x.id === evId);
+      const ok = await confirmDialog({
+        title: `ลบชื่ออัลบั้ม "${evObj?.name || evId}"?`,
+        message: 'จะลบเฉพาะชื่ออัลบั้มออกจากรายการเลือก (ภาพเดิมบน R2 จะไม่ถูกลบ และยังดูย้อนหลังได้ในโหมด "ทุกอัลบั้มรวมกัน")',
+        okText: 'ลบชื่ออัลบั้ม',
+        danger: true,
+      });
+      if (!ok) return;
+      try {
+        await adminApi('/api/config', { method: 'PUT', body: { deleteEvent: evId } });
+        galleryEventFilter = '';
+        galleryCache = null;
+        toast('ลบชื่ออัลบั้มแล้ว ✓', 'success');
+        reload();
+      } catch (err) {
+        toast(`ลบไม่สำเร็จ: ${err.message}`, 'error', 4000);
+      }
+    }
+  });
+
+  // โหลด ZIP อัลบั้มปัจจุบัน
+  body.querySelector('[data-an-zip]')?.addEventListener('click', () => {
+    exportPhotosZip(items, activeEvent?.name || S().eventName);
+  });
+
+  // คัดลอกสรุปรายงานเป็นข้อความภาษาไทย
+  body.querySelector('[data-copy-report]')?.addEventListener('click', async () => {
+    const topLayText = topLayouts[0] ? `${tplMap.get(topLayouts[0][0]) || topLayouts[0][0]} (${topLayouts[0][1]} ภาพ)` : '—';
+    const topFltText = topFilters[0] ? `${fltMap.get(topFilters[0][0]) || topFilters[0][0]} (${topFilters[0][1]} ภาพ)` : '—';
+    const report = [
+      `📊 สรุปสถิติตู้ถ่ายรูป ${cfg.brandName || S().brandName}`,
+      `งาน: ${activeEvent?.name || cfg.eventName || S().eventName}`,
+      `วันที่สรุป: ${new Date().toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric' })}`,
+      `• ยอดถ่ายภาพทั้งหมด: ${data.total.toLocaleString('th-TH')} ภาพ (แสดงบนจอ ${data.visible} / ซ่อน ${data.hidden})`,
+      `• ช่วงเวลายอดฮิต: ${peakLabel}${peakEntry ? ` (${peakEntry[1]} ภาพ)` : ''}`,
+      `• กรอบรูปยอดนิยม: ${topLayText}`,
+      `• ฟิลเตอร์ยอดนิยม: ${topFltText}`,
+      `• พื้นที่ใช้งานบนโฮส: ${fmtBytes(data.totalBytes || 0)}`,
+    ].join('\n');
+    try {
+      await navigator.clipboard.writeText(report);
+      toast('คัดลอกสรุปรายงานแล้ว ✓ วางส่งใน LINE / เอกสารได้เลย', 'success', 3500);
+    } catch {
+      toast('คัดลอกไม่สำเร็จ', 'warn');
+    }
   });
 }
 

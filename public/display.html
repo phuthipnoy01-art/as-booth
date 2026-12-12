@@ -17,6 +17,8 @@
       body:not(.show-ui), body:not(.show-ui) * { cursor: none !important; }
       #controls { opacity: 0; pointer-events: none; transform: translateY(-8px); transition: opacity 0.25s, transform 0.25s; }
       body.show-ui #controls { opacity: 1; pointer-events: auto; transform: none; }
+      @keyframes marquee-scroll { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }
+      .marquee-track { display: inline-flex; width: max-content; animation: marquee-scroll 24s linear infinite; }
     </style>
   </head>
   <body class="kiosk bg-aurora h-full overflow-hidden text-ink-900">
@@ -42,6 +44,16 @@
           <div id="clock" class="text-[3.1vh] font-bold tabular-nums tracking-tight text-ink-900">--:--</div>
         </div>
       </header>
+
+      <!-- ───── แถบประกาศข้อความสดจากแอดมิน ───── -->
+      <div id="announceBar" class="relative z-20 flex h-[5vh] min-h-[34px] shrink-0 items-center gap-[1vw] overflow-hidden bg-ink-950 px-[1.8vw] text-white" hidden>
+        <span class="chip shrink-0 bg-rose-500 px-[0.9vw] py-[0.35vh] text-[1.5vh] font-bold text-white">
+          <i data-icon="megaphone" class="h-[1.7vh] w-[1.7vh]"></i> ประกาศ
+        </span>
+        <div class="min-w-0 flex-1 overflow-hidden whitespace-nowrap text-[2vh] font-medium text-white/95">
+          <span id="announceText" class="inline-block"></span>
+        </div>
+      </div>
 
       <main class="relative min-h-0 flex-1">
         <!-- ───── Slideshow View (Korean Gallery Wall) ───── -->
@@ -92,6 +104,12 @@
           </div>
         </section>
 
+        <!-- ───── QR แกลเลอรีรวมทั้งงาน (เปิด/ปิดจาก Admin) ───── -->
+        <div id="galleryQrBox" class="absolute bottom-[3vh] left-[1.6vw] z-20 rounded-[2vh] bg-white/95 p-[1vh] text-center text-ink-900 shadow-[0_2vh_5vh_-1vh_rgba(15,23,42,0.18)] ring-1 ring-black/[0.08] backdrop-blur-xl" hidden>
+          <img id="galleryQrImg" class="block h-[13.5vh] w-[13.5vh] rounded-[0.8vh]" alt="Gallery QR" />
+          <div class="mt-[0.55vh] text-[1.45vh] font-bold text-rose-600">ดูรูปทั้งงาน</div>
+        </div>
+
         <!-- Spotlight (โหมด Grid) -->
         <div id="gridSpot" class="absolute inset-0 z-30 grid place-items-center bg-white/90 backdrop-blur-2xl" hidden>
           <div class="flex h-full items-center gap-[4vw] py-[5vh]">
@@ -109,18 +127,44 @@
           </div>
         </div>
 
+        <!-- ───── Lucky Draw สุ่มผู้โชคดีจากคนถ่ายรูป ───── -->
+        <div id="luckyModal" class="absolute inset-0 z-50 grid place-items-center overflow-hidden bg-white/95 backdrop-blur-2xl animate-fade-in" hidden>
+          <canvas id="luckyConfetti" class="pointer-events-none absolute inset-0 h-full w-full"></canvas>
+          <div class="relative z-10 flex h-full w-full max-w-[90vw] items-center justify-center gap-[4vw] py-[5vh]">
+            <div class="flex h-full items-center justify-center">
+              <img id="luckyImg" class="h-[72vh] w-auto max-w-[44vw] rounded-[1.8vh] bg-white object-contain shadow-[0_3vh_9vh_-1vh_rgba(15,23,42,0.24)] ring-[1.1vh] ring-white transition-transform duration-150" alt="" />
+            </div>
+            <div class="flex max-w-[36vw] flex-col items-start">
+              <span id="luckyBadge" class="inline-flex items-center gap-[0.8vw] rounded-full bg-ink-900 px-[1.8vw] py-[1vh] text-[2.6vh] font-extrabold text-white shadow-lg">
+                <i data-icon="trophy" class="h-[2.8vh] w-[2.8vh] text-amber-300"></i> กำลังสุ่มผู้โชคดี…
+              </span>
+              <h2 id="luckyName" class="mt-[2.5vh] text-[5.2vh] font-extrabold leading-tight tracking-tight text-ink-950">—</h2>
+              <p id="luckySub" class="mt-[1vh] text-[2.4vh] font-medium text-ink-500"></p>
+              <div id="luckyQrWrap" class="mt-[3vh] inline-block rounded-[2vh] bg-white p-[1vh] text-center shadow-lg ring-1 ring-black/[0.08]" hidden>
+                <img id="luckyQr" class="block h-[16vh] w-[16vh] rounded-[0.8vh]" alt="QR" />
+                <div class="mt-[0.5vh] text-[1.45vh] font-bold text-ink-700">ภาพผู้โชคดี</div>
+              </div>
+              <div id="luckyActions" class="mt-[3.2vh] flex flex-wrap gap-[1vw]" hidden>
+                <button type="button" id="btnLuckyAgain" class="btn btn-primary btn-md rounded-full px-7 text-lg"><i data-icon="trophy" class="h-5 w-5"></i> สุ่มรางวัลถัดไป</button>
+                <button type="button" id="btnLuckyClose" class="btn btn-secondary btn-md rounded-full px-6 text-lg"><i data-icon="x" class="h-5 w-5"></i> ปิด</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <!-- แถบควบคุม (แสดงเมื่อขยับเมาส์/แตะจอ) -->
         <div id="controls" class="absolute left-[1.4vw] top-[1.6vh] z-40 flex items-center gap-1.5 rounded-full bg-white/90 p-1.5 shadow-xl ring-1 ring-black/[0.08] backdrop-blur-2xl">
           <a href="/" class="btn btn-secondary btn-sm rounded-full"><i data-icon="grid" class="h-4 w-4"></i> เมนูหลัก</a>
           <span class="mx-1 h-5 w-px bg-ink-200"></span>
           <button class="btn btn-secondary btn-sm rounded-full" data-mode="slideshow"><i data-icon="image" class="h-4 w-4"></i> Slideshow</button>
           <button class="btn btn-secondary btn-sm rounded-full" data-mode="grid"><i data-icon="grid" class="h-4 w-4"></i> Grid Wall</button>
+          <button class="btn btn-soft btn-sm rounded-full" data-lucky><i data-icon="trophy" class="h-4 w-4"></i> สุ่มผู้โชคดี</button>
           <button class="btn btn-secondary btn-sm rounded-full" data-fullscreen><i data-icon="maximize" class="h-4 w-4"></i> เต็มจอ</button>
         </div>
       </main>
     </div>
 
-    <!-- ปุ่มลับมุมขวาล่าง: สลับ Slideshow ↔ Grid Wall (หรือกดปุ่ม G / S) -->
+    <!-- ปุ่มลับมุมขวาล่าง: สลับ Slideshow ↔ Grid Wall (หรือกดปุ่ม G / S / L) -->
     <button id="modeToggle" class="fixed bottom-0 right-0 z-50 h-24 w-24 opacity-0" aria-label="สลับโหมดแสดงผล"></button>
     <div id="modeHint" class="fixed bottom-6 right-6 z-50 rounded-full bg-ink-900/90 px-5 py-2 text-lg font-medium text-white shadow-xl backdrop-blur" hidden></div>
 

@@ -6,10 +6,12 @@ import {
   cleanNickname,
   detectImageType,
   fail,
+  isValidEventId,
   isValidId,
   json,
   photoKey,
   purgeGalleryCache,
+  readRawConfig,
   requireBucket,
   safeEqual,
   sha256Hex,
@@ -75,6 +77,10 @@ export async function onRequestPost({ request, env }) {
   const createdRaw = Date.parse(String(form.get('createdAt') || ''));
   const createdAt = Number.isFinite(createdRaw) ? new Date(createdRaw).toISOString() : new Date().toISOString();
   const layout = String(form.get('layout') || '').replace(/[^a-z0-9_-]/gi, '').slice(0, 32);
+  const filter = String(form.get('filter') || '').replace(/[^a-z0-9_-]/gi, '').slice(0, 24);
+  const formEvent = String(form.get('eventId') || '').trim();
+  const rawCfg = isValidEventId(formEvent) ? null : await readRawConfig(env.BUCKET);
+  const eventId = isValidEventId(formEvent) ? formEvent : isValidEventId(rawCfg?.activeEventId) ? rawCfg.activeEventId : 'default';
   const token = String(form.get('token') || '');
 
   const customMetadata = {
@@ -82,6 +88,8 @@ export async function onRequestPost({ request, env }) {
     showOnDisplay: show,
     createdAt,
     layout,
+    filter,
+    eventId,
   };
   if (token.length >= 16) customMetadata.dt = await sha256Hex(token);
 

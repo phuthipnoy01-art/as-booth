@@ -63,6 +63,7 @@ export class Uploader {
     fd.append('show', entry.meta.show ? '1' : '0');
     fd.append('createdAt', entry.meta.createdAt);
     fd.append('layout', entry.meta.layout || '');
+    if (entry.meta.filter) fd.append('filter', entry.meta.filter);
     if (entry.token) fd.append('token', entry.token);
 
     const ctrl = new AbortController();

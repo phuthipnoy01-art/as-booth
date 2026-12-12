@@ -1,14 +1,12 @@
-// GET /api/gallery?limit=40                 รายการภาพล่าสุดสำหรับจอประชาสัมพันธ์ / หน้าแรก
+// GET /api/gallery?limit=40                 รายการภาพล่าสุดของอีเวนต์ปัจจุบัน (สำหรับ /display, /)
 // GET /api/gallery?public=1&limit=100       สำหรับหน้าแกลเลอรีสาธารณะ (/gallery) — ตรวจสิทธิ์เปิดปิดและรหัสอัลบั้ม
-// GET /api/gallery?all=1&limit=500          (Admin, ต้องส่ง X-Admin-Pin) รวมภาพที่ถูกซ่อนด้วย
-//
-// โครงสร้างผลลัพธ์:
-// { ok, total, totalBytes, visible, hidden, hasMore, items:[{ id, seq, nickname, createdAt, show, size, url, thumb }], config, serverTime }
+// GET /api/gallery?all=1&event=<id|all>     (Admin, ต้องส่ง X-Admin-Pin) รวมภาพที่ถูกซ่อน และดูข้ามอัลบั้มได้
 import {
   checkAdmin,
   checkRateLimit,
   fail,
   galleryCacheKey,
+  isValidEventId,
   json,
   listAllPhotos,
   readRawConfig,
@@ -22,23 +20,35 @@ const EDGE_CACHE_SECONDS = 8;
 
 async function buildSnapshot(env) {
   const [photos, rawConfig] = await Promise.all([listAllPhotos(env.BUCKET), readRawConfig(env.BUCKET)]);
-  const total = photos.length;
-  let totalBytes = 0;
-  const items = photos.map((p, i) => {
-    totalBytes += Number(p.size) || 0;
+  const config = toPublicConfig(rawConfig);
+  const eventCounts = {};
+  let allBytes = 0;
+  const items = photos.map((p) => {
+    const size = Number(p.size) || 0;
+    allBytes += size;
+    const evId = p.eventId || 'default';
+    eventCounts[evId] = (eventCounts[evId] || 0) + 1;
     return {
       id: p.id,
-      seq: total - i, // ลำดับที่ (ภาพแรกของงาน = 1)
       nickname: p.nickname,
       createdAt: p.createdAt || new Date(p.uploaded).toISOString(),
       show: p.show,
-      layout: p.layout,
-      size: Number(p.size) || 0,
+      layout: p.layout || '',
+      filter: p.filter || '',
+      eventId: evId,
+      size,
       url: `/api/image/${p.id}`,
       thumb: `/api/image/${p.id}?size=thumb`,
     };
   });
-  return { total, totalBytes, items, config: toPublicConfig(rawConfig), passHash: rawConfig.publicGalleryPassHash || '' };
+  return {
+    allTotal: photos.length,
+    allBytes,
+    eventCounts,
+    items,
+    config,
+    passHash: rawConfig.publicGalleryPassHash || '',
+  };
 }
 
 export async function onRequestGet(ctx) {
@@ -49,7 +59,8 @@ export async function onRequestGet(ctx) {
   const url = new URL(request.url);
   const all = url.searchParams.get('all') === '1';
   const isPublicGallery = url.searchParams.get('public') === '1';
-  const limit = Math.min(Math.max(parseInt(url.searchParams.get('limit'), 10) || 40, 1), 500);
+  const reqEvent = String(url.searchParams.get('event') || '').trim();
+  const limit = Math.min(Math.max(parseInt(url.searchParams.get('limit'), 10) || 40, 1), 1000);
   const offset = Math.max(parseInt(url.searchParams.get('offset'), 10) || 0, 0);
 
   if (all) {
@@ -60,7 +71,6 @@ export async function onRequestGet(ctx) {
   let snapshot = null;
   const cacheKey = galleryCacheKey(request);
 
-  // จอประชาสัมพันธ์หลายจอ/ผู้ใช้หลายคนเข้าพร้อมกัน → ใช้ edge cache สั้น ๆ ลดการเรียก R2 list (Class A)
   if (!all) {
     try {
       const hit = await caches.default.match(cacheKey);
@@ -108,16 +118,41 @@ export async function onRequestGet(ctx) {
     }
   }
 
-  const visibleItems = snapshot.items.filter((it) => it.show);
-  const source = all ? snapshot.items : visibleItems;
+  // กรองตามอีเวนต์/อัลบั้ม (ค่าเริ่มต้นคือ activeEventId; Admin ส่ง ?event=all เพื่อดูทุกงานรวมกันได้)
+  const activeEventId = snapshot.config?.activeEventId || 'default';
+  const selectedEvent =
+    all && reqEvent === 'all'
+      ? 'all'
+      : isValidEventId(reqEvent)
+        ? reqEvent
+        : activeEventId;
+
+  const eventFiltered =
+    selectedEvent === 'all'
+      ? snapshot.items
+      : snapshot.items.filter((it) => (it.eventId || 'default') === selectedEvent);
+
+  const total = eventFiltered.length;
+  let totalBytes = 0;
+  const numbered = eventFiltered.map((it, i) => {
+    totalBytes += it.size || 0;
+    return { ...it, seq: total - i };
+  });
+
+  const visibleItems = numbered.filter((it) => it.show);
+  const source = all ? numbered : visibleItems;
   const items = source.slice(offset, offset + limit);
 
   return json({
     ok: true,
-    total: snapshot.total,
-    totalBytes: snapshot.totalBytes || 0,
+    eventId: selectedEvent,
+    total,
+    totalBytes,
+    allTotal: snapshot.allTotal ?? total,
+    allBytes: snapshot.allBytes ?? totalBytes,
+    eventCounts: snapshot.eventCounts || {},
     visible: visibleItems.length,
-    hidden: snapshot.total - visibleItems.length,
+    hidden: total - visibleItems.length,
     offset,
     hasMore: offset + items.length < source.length,
     items,

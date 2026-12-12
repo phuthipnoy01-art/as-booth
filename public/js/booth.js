@@ -466,17 +466,22 @@ async function runCapture() {
       $('#shotBadge').textContent = `ภาพที่ ${i + 1}/${tpl.slots.length}`;
       $('#getReady').textContent = i === 0 ? 'เตรียมตัว… มองที่กล้องเลย!' : 'เปลี่ยนท่าได้เลย! 🎉';
       showCount('', false);
-      await sleep(i === 0 ? 1000 : 600);
+      audio.speakReady(i);
+      await sleep(i === 0 ? 1250 : 850);
       if (state.abortCapture) return;
 
       for (let n = S().capture.countdown; n >= 1; n--) {
         showCount(String(n));
         audio.beep(n === 1);
+        audio.speakCount(n);
         await sleep(1000);
         if (state.abortCapture) return;
       }
       showCount('', false);
       $('#getReady').textContent = 'ยิ้ม! 😁';
+      audio.speakSmile(i);
+      await sleep(220);
+      if (state.abortCapture) return;
 
       const video = $('#captureVideo');
       if (!video.videoWidth) throw new Error('ไม่มีภาพจากกล้อง');
@@ -504,6 +509,7 @@ async function runCapture() {
 function cancelCapture() {
   state.abortCapture = true;
   state.capturing = false;
+  audio.stopSpeech();
   go('select');
 }
 
@@ -560,6 +566,7 @@ async function finishCapture() {
       blob,
       thumb,
       layout: tpl.id,
+      filter: state.filter?.id || 'normal',
       isStrip: tpl.kind === 'strip',
       createdAt: createdAt.toISOString(),
       digitalUrl: URL.createObjectURL(blob),
@@ -569,6 +576,7 @@ async function finishCapture() {
     };
     state.shots = [];
     audio.chime();
+    setTimeout(() => audio.speakDone(), 350);
     go('result');
   } finally {
     $('#processing').hidden = true;
@@ -618,7 +626,7 @@ async function startUpload() {
     token: r.token,
     blob: r.blob,
     thumb: r.thumb,
-    meta: { nickname: state.nickname, show: state.show, createdAt: r.createdAt, layout: r.layout },
+    meta: { nickname: state.nickname, show: state.show, createdAt: r.createdAt, layout: r.layout, filter: r.filter || 'normal' },
   });
   if (state.result?.id === r.id) {
     r.uploadStatus = status;

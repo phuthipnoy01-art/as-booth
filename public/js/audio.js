@@ -1,13 +1,41 @@
-// ───── เสียงบี๊บ / ชัตเตอร์ / เสียงสำเร็จ — สร้างด้วย Web Audio API (ไม่ต้องใช้ไฟล์เสียง) ─────
+// ───── เสียงบี๊บ / ชัตเตอร์ / เสียงพากย์ภาษาไทย / เสียงสุ่มรางวัล (Web Audio + Web Speech API) ─────
 
 let ctx = null;
 let enabled = true;
 let volume = 0.7;
+let voiceEnabled = true;
+let voiceStyle = 'fun';
 let noise = null;
+let cachedThaiVoice = null;
 
-export function configureAudio({ sound = true, volume: v = 0.7 } = {}) {
+const THAI_NUMS = ['', 'หนึ่ง', 'สอง', 'สาม', 'สี่', 'ห้า', 'หก', 'เจ็ด', 'แปด', 'เก้า', 'สิบ'];
+
+const VOICE_SCRIPTS = {
+  fun: {
+    first: 'เตรียมตัวนะ มองกล้องเลย!',
+    next: ['เปลี่ยนท่าเลย!', 'โพสท่าต่อไป!', 'เอาให้ปังเลยนะ!', 'อีกช็อตจ้า!'],
+    smile: ['ยิ้มกว้าง ๆ!', 'ยิ้มเลย!', 'แชะ!'],
+    done: 'เสร็จแล้ว รูปสวยมาก!',
+  },
+  polite: {
+    first: 'เตรียมตัวครับ มองที่กล้องได้เลย',
+    next: ['เปลี่ยนท่าได้เลยครับ', 'เตรียมท่าถัดไปครับ', 'ภาพต่อไปครับ'],
+    smile: ['ยิ้มครับ', 'พร้อมแล้ว ยิ้มครับ'],
+    done: 'ถ่ายเสร็จเรียบร้อยครับ',
+  },
+  short: {
+    first: 'เตรียมตัว',
+    next: ['เปลี่ยนท่า'],
+    smile: ['ยิ้ม!'],
+    done: '',
+  },
+};
+
+export function configureAudio({ sound = true, volume: v = 0.7, voice = true, voiceStyle: vs = 'fun' } = {}) {
   enabled = !!sound;
   volume = Math.min(1, Math.max(0, Number(v) || 0));
+  voiceEnabled = voice !== false;
+  voiceStyle = VOICE_SCRIPTS[vs] ? vs : 'fun';
 }
 
 function ac() {
@@ -20,14 +48,98 @@ function ac() {
   return ctx;
 }
 
+function pickThaiVoice() {
+  if (typeof speechSynthesis === 'undefined') return null;
+  const voices = speechSynthesis.getVoices();
+  if (!voices.length) return cachedThaiVoice;
+  const thai = voices.filter((v) => /^th\b/i.test(v.lang));
+  if (!thai.length) return null;
+  // เลือกเสียงธรรมชาติก่อน (Google / Microsoft Premwadee / Niwat / Natural)
+  cachedThaiVoice =
+    thai.find((v) => /google|natural|premwadee|achara|kanya/i.test(v.name)) ||
+    thai.find((v) => v.localService) ||
+    thai[0];
+  return cachedThaiVoice;
+}
+
+if (typeof speechSynthesis !== 'undefined' && 'onvoiceschanged' in speechSynthesis) {
+  speechSynthesis.onvoiceschanged = () => {
+    cachedThaiVoice = null;
+    pickThaiVoice();
+  };
+}
+
 /** เรียกครั้งแรกตอนผู้ใช้แตะหน้าจอ เพื่อปลดล็อกเสียง (นโยบาย autoplay ของเบราว์เซอร์) */
 export function unlockAudio() {
   const a = ac();
-  if (!a) return;
-  const src = a.createBufferSource();
-  src.buffer = a.createBuffer(1, 1, 22050);
-  src.connect(a.destination);
-  src.start(0);
+  if (a) {
+    const src = a.createBufferSource();
+    src.buffer = a.createBuffer(1, 1, 22050);
+    src.connect(a.destination);
+    src.start(0);
+  }
+  pickThaiVoice();
+}
+
+/** พูดข้อความภาษาไทยด้วย Web Speech API (ทำงานฟรี ไม่ต้องพึ่งเซิร์ฟเวอร์) */
+export function speak(text, { force = false, rate = 1.08, pitch = 1.04 } = {}) {
+  if (!text || typeof speechSynthesis === 'undefined') return false;
+  if (!force && (!enabled || !voiceEnabled || volume <= 0)) return false;
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(String(text));
+    u.lang = 'th-TH';
+    const v = pickThaiVoice();
+    if (v) u.voice = v;
+    u.volume = force ? Math.max(0.5, volume) : Math.min(1, volume * 1.15);
+    u.rate = rate;
+    u.pitch = pitch;
+    speechSynthesis.speak(u);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function stopSpeech() {
+  try {
+    if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
+  } catch {
+    /* ignore */
+  }
+}
+
+export function hasThaiVoice() {
+  return Boolean(pickThaiVoice()) || typeof speechSynthesis !== 'undefined';
+}
+
+export function speakReady(shotIndex = 0) {
+  const pack = VOICE_SCRIPTS[voiceStyle] || VOICE_SCRIPTS.fun;
+  if (shotIndex === 0) return speak(pack.first, { rate: 1.06 });
+  const arr = pack.next;
+  return speak(arr[(shotIndex - 1) % arr.length], { rate: 1.1 });
+}
+
+export function speakCount(n) {
+  const word = THAI_NUMS[n] || String(n);
+  return speak(word, { rate: 1.15, pitch: n === 1 ? 1.14 : 1.03 });
+}
+
+export function speakSmile(shotIndex = 0) {
+  const pack = VOICE_SCRIPTS[voiceStyle] || VOICE_SCRIPTS.fun;
+  const arr = pack.smile;
+  return speak(arr[shotIndex % arr.length], { rate: 1.14, pitch: 1.14 });
+}
+
+export function speakDone() {
+  const pack = VOICE_SCRIPTS[voiceStyle] || VOICE_SCRIPTS.fun;
+  if (pack.done) speak(pack.done, { rate: 1.05, pitch: 1.06 });
+}
+
+/** ทดสอบเสียงพากย์นับถอยหลังในหน้าแอดมิน */
+export function testVoiceSample() {
+  const pack = VOICE_SCRIPTS[voiceStyle] || VOICE_SCRIPTS.fun;
+  return speak(`${pack.first} … สาม … สอง … หนึ่ง … ${pack.smile[0]}`, { force: true, rate: 1.05 });
 }
 
 function tone(freq, dur, delay = 0, type = 'sine', gain = 0.45) {
@@ -46,9 +158,10 @@ function tone(freq, dur, delay = 0, type = 'sine', gain = 0.45) {
   o.stop(t + dur + 0.05);
 }
 
-/** เสียงนับถอยหลัง (ตัวสุดท้ายเสียงสูงกว่า) */
+/** เสียงนับถอยหลัง (ตัวสุดท้ายเสียงสูงกว่า — ลดเสียงบี๊บลงเล็กน้อยเมื่อเปิดเสียงพากย์) */
 export function beep(final = false) {
-  tone(final ? 1320 : 880, final ? 0.22 : 0.13, 0, 'sine', 0.5);
+  const g = voiceEnabled ? 0.28 : 0.5;
+  tone(final ? 1320 : 880, final ? 0.2 : 0.12, 0, 'sine', g);
 }
 
 function noiseBuffer(a) {
@@ -94,4 +207,22 @@ export function chime() {
 /** เสียงแตะปุ่มเบา ๆ */
 export function tap() {
   tone(600, 0.05, 0, 'sine', 0.15);
+}
+
+/** เสียงติ๊กตอนสุ่มผู้โชคดี (Lucky Draw) */
+export function drawTick(step = 0) {
+  tone(520 + (step % 8) * 55, 0.055, 0, 'triangle', 0.28);
+}
+
+/** เสียงฉลองผู้โชคดี (Fanfare) */
+export function fanfare() {
+  const notes = [
+    [523.25, 0, 0.16],
+    [659.25, 0.12, 0.16],
+    [783.99, 0.24, 0.16],
+    [1046.5, 0.36, 0.45],
+    [783.99, 0.54, 0.16],
+    [1046.5, 0.68, 0.6],
+  ];
+  notes.forEach(([f, d, dur]) => tone(f, dur, d, 'triangle', 0.42));
 }

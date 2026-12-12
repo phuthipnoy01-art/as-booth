@@ -11,7 +11,8 @@
 //    ?reload=360            รีโหลดหน้าเองทุก N นาที (0 = ปิด)
 // ─────────────────────────────────────────────────────────────
 import QRCode from './vendor/qrcode.mjs';
-import { hydrateIcons } from './icons.js';
+import * as audio from './audio.js';
+import { hydrateIcons, icon } from './icons.js';
 import { $, $$, clamp, esc, fmtTime, keepScreenAwake, publicUrl, registerServiceWorker } from './util.js';
 
 hydrateIcons();
@@ -25,6 +26,7 @@ const RECENT_COUNT = 8;
 const FETCH_LIMIT = 60;
 const BASE_URL = q.get('base') || '';
 const RELOAD_MIN = q.has('reload') ? Number(q.get('reload')) : 360;
+const AUTO_DRAW = q.get('draw') === '1';
 
 const state = {
   mode: q.get('mode') || localStorage.getItem('asbooth.display.mode') || 'slideshow',
@@ -42,6 +44,11 @@ const state = {
   gridPage: 0,
   online: true,
   layer: 0,
+  lastDrawNonce: null,
+  luckyActive: false,
+  luckyTimers: [],
+  luckyWonIds: new Set(),
+  galleryQrReady: false,
 };
 const qrCache = new Map();
 
@@ -105,6 +112,198 @@ function applyConfig(cfg = {}) {
     el.textContent = brand;
   });
   document.title = `${title} — Live`;
+
+  // 1) แถบประกาศข้อความสดจากแอดมิน
+  const ann = String(cfg.displayAnnouncement || '').trim();
+  const bar = $('#announceBar');
+  const txt = $('#announceText');
+  if (bar && txt) {
+    bar.hidden = !ann;
+    if (ann) {
+      if (ann.length > 48) {
+        txt.className = 'marquee-track';
+        txt.innerHTML = `<span class="pr-[6vw]">${esc(ann)}</span><span class="pr-[6vw]">${esc(ann)}</span>`;
+      } else {
+        txt.className = 'inline-block';
+        txt.textContent = ann;
+      }
+    }
+  }
+
+  // 2) กล่อง QR แกลเลอรีรวมทั้งงาน (/gallery)
+  const gBox = $('#galleryQrBox');
+  if (gBox) {
+    const showGalQr = Boolean(cfg.displayShowGalleryQr) && cfg.publicGalleryEnabled !== false;
+    gBox.hidden = !showGalQr;
+    if (showGalQr && !state.galleryQrReady) {
+      state.galleryQrReady = true;
+      const gUrl = publicUrl('/gallery', BASE_URL);
+      QRCode.toDataURL(gUrl, { width: 300, margin: 1, errorCorrectionLevel: 'M', color: { dark: '#141418', light: '#ffffff' } })
+        .then((src) => {
+          $('#galleryQrImg').src = src;
+        })
+        .catch(() => {
+          state.galleryQrReady = false;
+        });
+    }
+  }
+
+  // 3) สัญญาณสุ่มผู้โชคดีจากหน้าแอดมิน (luckyDrawNonce)
+  const nonce = String(cfg.luckyDrawNonce || '');
+  if (state.lastDrawNonce === null) {
+    state.lastDrawNonce = nonce;
+  } else if (nonce && nonce !== state.lastDrawNonce) {
+    state.lastDrawNonce = nonce;
+    if (state.items.length) startLuckyDraw();
+  }
+}
+
+// ───── Lucky Draw (สุ่มผู้โชคดีพร้อมคอนเฟตติ) ─────
+let confettiRaf = 0;
+
+function stopConfetti() {
+  cancelAnimationFrame(confettiRaf);
+  const cv = $('#luckyConfetti');
+  if (cv) cv.getContext('2d')?.clearRect(0, 0, cv.width, cv.height);
+}
+
+function launchConfetti() {
+  const cv = $('#luckyConfetti');
+  if (!cv) return;
+  cv.width = window.innerWidth;
+  cv.height = window.innerHeight;
+  const ctx = cv.getContext('2d');
+  const colors = ['#f43f5e', '#ec4899', '#8b5cf6', '#f59e0b', '#10b981', '#3b82f6'];
+  const pieces = Array.from({ length: 130 }, () => ({
+    x: Math.random() * cv.width,
+    y: -20 - Math.random() * cv.height * 0.4,
+    w: 7 + Math.random() * 8,
+    h: 5 + Math.random() * 6,
+    vx: (Math.random() - 0.5) * 3.2,
+    vy: 2.5 + Math.random() * 4.5,
+    rot: Math.random() * Math.PI * 2,
+    vrot: (Math.random() - 0.5) * 0.2,
+    color: colors[Math.floor(Math.random() * colors.length)],
+  }));
+  const start = performance.now();
+  const draw = (now) => {
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    const fade = Math.max(0, 1 - Math.max(0, now - start - 4500) / 1500);
+    ctx.globalAlpha = fade;
+    for (const p of pieces) {
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += 0.04;
+      p.rot += p.vrot;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      ctx.restore();
+    }
+    if (fade > 0.02 && state.luckyActive) confettiRaf = requestAnimationFrame(draw);
+    else ctx.clearRect(0, 0, cv.width, cv.height);
+  };
+  cancelAnimationFrame(confettiRaf);
+  confettiRaf = requestAnimationFrame(draw);
+}
+
+function clearLuckyTimers() {
+  state.luckyTimers.splice(0).forEach((t) => clearTimeout(t));
+}
+
+function closeLuckyDraw() {
+  clearLuckyTimers();
+  stopConfetti();
+  state.luckyActive = false;
+  $('#luckyModal').hidden = true;
+  document.body.classList.remove('show-ui');
+}
+
+function pickRandomIndex(max) {
+  const buf = new Uint32Array(1);
+  crypto.getRandomValues(buf);
+  return buf[0] % max;
+}
+
+async function startLuckyDraw() {
+  if (!state.items.length) return;
+  clearLuckyTimers();
+  stopConfetti();
+  audio.unlockAudio();
+  state.luckyActive = true;
+  document.body.classList.add('show-ui');
+
+  // คัดคนยังไม่ได้รางวัลก่อน (ถ้าได้ครบทุกคนแล้วรีเซ็ตวนใหม่)
+  let pool = state.items.filter((it) => !state.luckyWonIds.has(it.id));
+  if (!pool.length) {
+    state.luckyWonIds.clear();
+    pool = state.items;
+  }
+  const winner = pool[pickRandomIndex(pool.length)];
+  state.luckyWonIds.add(winner.id);
+  preload(winner.url).catch(() => {});
+
+  const modal = $('#luckyModal');
+  const img = $('#luckyImg');
+  const badge = $('#luckyBadge');
+  const nameEl = $('#luckyName');
+  const subEl = $('#luckySub');
+  const qrWrap = $('#luckyQrWrap');
+  const actions = $('#luckyActions');
+
+  badge.className = 'inline-flex items-center gap-[0.8vw] rounded-full bg-ink-900 px-[1.8vw] py-[1vh] text-[2.6vh] font-extrabold text-white shadow-lg';
+  badge.innerHTML = `${icon('trophy', 'h-[2.8vh] w-[2.8vh] text-amber-300')} กำลังสุ่มผู้โชคดี…`;
+  qrWrap.hidden = true;
+  actions.hidden = true;
+  img.classList.remove('animate-glow', 'animate-pop-in');
+  modal.hidden = false;
+
+  // จังหวะหมุนสุ่ม: เร็ว → ค่อย ๆ ช้าลงให้ลุ้น (~3.6 วินาที)
+  const delays = [65, 65, 70, 75, 80, 85, 95, 105, 120, 140, 165, 195, 235, 285, 350, 440];
+  let elapsed = 0;
+  delays.forEach((d, step) => {
+    elapsed += d;
+    state.luckyTimers.push(
+      setTimeout(() => {
+        if (!state.luckyActive) return;
+        const pick = state.items[pickRandomIndex(state.items.length)];
+        img.src = pick.thumb || pick.url;
+        img.style.transform = step % 2 === 0 ? 'scale(0.985)' : 'scale(1)';
+        nameEl.textContent = pick.nickname || `ผู้ร่วมสนุก #${pick.seq}`;
+        subEl.textContent = `#${pick.seq} · ${fmtTime(pick.createdAt)}`;
+        audio.drawTick(step);
+      }, elapsed),
+    );
+  });
+
+  // ประกาศผลผู้โชคดี!
+  state.luckyTimers.push(
+    setTimeout(async () => {
+      if (!state.luckyActive) return;
+      img.style.transform = '';
+      img.src = winner.url;
+      img.classList.add('animate-pop-in', 'animate-glow');
+      badge.className = 'inline-flex items-center gap-[0.8vw] rounded-full bg-brand px-[2vw] py-[1.1vh] text-[2.9vh] font-extrabold text-white shadow-[0_1.5vh_4vh_-0.5vh_rgba(244,63,94,0.45)] animate-pop-in';
+      badge.innerHTML = `${icon('trophy', 'h-[3vh] w-[3vh] text-amber-200')} ขอแสดงความยินดี! ผู้โชคดี`;
+      const displayName = winner.nickname || `ภาพหมายเลข #${winner.seq}`;
+      nameEl.textContent = displayName;
+      subEl.textContent = `หมายเลข #${winner.seq} · ถ่ายเมื่อ ${fmtTime(winner.createdAt)}`;
+      audio.fanfare();
+      audio.speak(`ขอแสดงความยินดีกับผู้โชคดี ${displayName}`, { rate: 1.02 });
+      launchConfetti();
+      try {
+        $('#luckyQr').src = await qrFor(winner);
+        qrWrap.hidden = false;
+      } catch {
+        /* ignore */
+      }
+      actions.hidden = false;
+      // ปิดอัตโนมัติหลัง 30 วินาทีเพื่อกลับไปแสดงสไลด์โชว์ต่อ
+      state.luckyTimers.push(setTimeout(closeLuckyDraw, 30_000));
+    }, elapsed + 320),
+  );
 }
 
 // ───── Views ─────
@@ -330,7 +529,11 @@ async function poll() {
     } else if (state.mode === 'grid' && !state.spotlight) {
       renderGrid();
     }
+    const wasFirst = state.firstLoad;
     state.firstLoad = false;
+    if (wasFirst && AUTO_DRAW && state.items.length) {
+      setTimeout(() => startLuckyDraw(), 900);
+    }
   } catch (err) {
     console.warn('poll failed', err);
     state.online = false;
@@ -357,6 +560,8 @@ function setMode(mode) {
 
 $('#modeToggle').addEventListener('click', () => setMode(state.mode === 'grid' ? 'slideshow' : 'grid'));
 window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && state.luckyActive) return closeLuckyDraw();
+  if (e.key === 'l' || e.key === 'L') return startLuckyDraw();
   if (e.key === 'g' || e.key === 'G') setMode('grid');
   if (e.key === 's' || e.key === 'S') setMode('slideshow');
   if (e.key === 'ArrowRight' || e.key === ' ') advance();
@@ -378,15 +583,20 @@ let uiTimer;
 function pokeUi() {
   document.body.classList.add('show-ui');
   clearTimeout(uiTimer);
-  uiTimer = setTimeout(() => document.body.classList.remove('show-ui'), 3000);
+  uiTimer = setTimeout(() => {
+    if (!state.luckyActive) document.body.classList.remove('show-ui');
+  }, 3000);
 }
 window.addEventListener('mousemove', pokeUi);
 window.addEventListener('pointerdown', pokeUi);
 $('#controls').addEventListener('click', (e) => {
   const m = e.target.closest('[data-mode]');
   if (m) setMode(m.dataset.mode);
+  if (e.target.closest('[data-lucky]')) startLuckyDraw();
   if (e.target.closest('[data-fullscreen]')) toggleFullscreen();
 });
+$('#btnLuckyAgain')?.addEventListener('click', startLuckyDraw);
+$('#btnLuckyClose')?.addEventListener('click', closeLuckyDraw);
 
 // รีโหลดหน้าเป็นระยะ (กันหน่วยความจำสะสมเมื่อเปิดทิ้งไว้ทั้งวัน)
 if (RELOAD_MIN > 0) {

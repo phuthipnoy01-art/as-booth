@@ -4,7 +4,7 @@
 //  (ไม่แคช /api/* — ข้อมูลภาพจริงยังมาจากเซิร์ฟเวอร์เสมอ)
 //  * แก้ไขไฟล์ในโปรเจกต์แล้ว ให้เปลี่ยน VERSION เพื่อบังคับอัปเดตแคช
 // ─────────────────────────────────────────────────────────────
-const VERSION = 'asbooth-v2.0.0';
+const VERSION = 'asbooth-v2.1.0';
 
 const SHELL = [
   '/',
@@ -35,6 +35,7 @@ const SHELL = [
   '/js/uploader.js',
   '/js/util.js',
   '/js/view.js',
+  '/js/zip.js',
   '/js/vendor/qrcode.mjs',
   '/frames/frame-4x6-grid4.png',
   '/frames/frame-4x6-hero4.png',

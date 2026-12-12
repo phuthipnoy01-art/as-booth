@@ -22,6 +22,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
     countdown: 3,
     betweenShots: 1.2,
     sound: true,
+    voice: true, // เสียงพากย์นับถอยหลังภาษาไทย ("เตรียมตัว… สาม สอง หนึ่ง ยิ้ม!")
+    voiceStyle: 'fun', // 'fun' | 'polite' | 'short'
     volume: 0.7,
     flash: true,
     sharpen: true, // เพิ่มความคมภาพจากเว็บแคมเล็กน้อย
