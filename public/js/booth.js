@@ -460,11 +460,17 @@ function renderShotList() {
 
 function showCount(text, animate = true) {
   const el = $('#countdownNum');
+  const ring = $('#countRing');
   el.textContent = text;
   el.classList.remove('animate-count');
-  if (animate) {
+  if (ring) {
+    ring.hidden = !text;
+    ring.classList.remove('count-ring-halo');
+  }
+  if (animate && text) {
     void el.offsetWidth;
     el.classList.add('animate-count');
+    if (ring) ring.classList.add('count-ring-halo');
   }
 }
 
