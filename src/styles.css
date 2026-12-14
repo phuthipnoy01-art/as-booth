@@ -174,16 +174,22 @@
   .menu-card .deco { @apply pointer-events-none absolute -right-20 -top-20 h-44 w-44 rounded-full opacity-[0.12] blur-3xl transition duration-500; }
   .menu-card:hover .deco { @apply opacity-[0.22] scale-110; }
 
-  /* ───── การ์ดเลือกเทมเพลต / ฟิลเตอร์ ───── */
+  /* ───── การ์ดเลือกเทมเพลต / ฟิลเตอร์ (3D Interactive Tilt) ───── */
   .option-card {
+    --rx: 0deg;
+    --ry: 0deg;
+    --ty: 0px;
     @apply relative cursor-pointer rounded-[1.35rem] bg-white p-2.5 text-left ring-1 ring-black/[0.07] transition duration-200;
     box-shadow: 0 2px 10px -4px rgba(15, 23, 42, .06);
+    transform: perspective(760px) translateY(var(--ty)) rotateX(var(--rx)) rotateY(var(--ry));
+    transform-style: preserve-3d;
+    will-change: transform;
   }
-  .option-card:hover { transform: translateY(-3px); box-shadow: 0 12px 26px -12px rgba(15, 23, 42, .14); }
-  .option-card:active { transform: scale(.985); }
+  .option-card:hover { --ty: -4px; box-shadow: 0 16px 32px -12px rgba(15, 23, 42, .16); }
+  .option-card:active { transform: perspective(760px) scale(.98); }
   .option-card.is-selected {
     @apply bg-white ring-2 ring-ink-900;
-    box-shadow: 0 16px 34px -14px rgba(15, 23, 42, .22);
+    box-shadow: 0 18px 38px -14px rgba(236, 72, 153, .28), 0 0 0 2px #141418;
   }
   .option-card .check { @apply absolute right-3.5 top-3.5 grid h-8 w-8 scale-50 place-items-center rounded-full bg-ink-900 text-white opacity-0 shadow-md transition; }
   .option-card.is-selected .check { @apply scale-100 opacity-100; }
@@ -245,6 +251,31 @@
   .as-logo:hover { transform: scale(1.06) rotate(-2deg); filter: drop-shadow(0 14px 30px rgba(236, 72, 153, .28)); }
   .as-logo:active { transform: scale(.94); }
   .as-logo-sm { filter: drop-shadow(0 3px 8px rgba(147, 51, 234, .16)); }
+
+  /* ───── เวทีสตูดิโอ 3 มิติหน้าแรก (3D Interactive Studio Stage) ───── */
+  .studio-floor-3d {
+    position: absolute;
+    left: -20%;
+    right: -20%;
+    bottom: -8%;
+    height: 52vh;
+    background-image:
+      linear-gradient(to right, rgba(139, 92, 246, 0.09) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(244, 63, 94, 0.08) 1px, transparent 1px);
+    background-size: 56px 56px;
+    transform: perspective(680px) rotateX(68deg);
+    transform-origin: center bottom;
+    -webkit-mask-image: radial-gradient(ellipse 70% 80% at 50% 85%, #000 0%, rgba(0, 0, 0, 0.45) 45%, transparent 78%);
+    mask-image: radial-gradient(ellipse 70% 80% at 50% 85%, #000 0%, rgba(0, 0, 0, 0.45) 45%, transparent 78%);
+    pointer-events: none;
+  }
+  .studio-stage-3d {
+    --stage-rx: 0deg;
+    --stage-ry: 0deg;
+    transform: perspective(1500px) rotateX(var(--stage-rx)) rotateY(var(--stage-ry));
+    transform-style: preserve-3d;
+    will-change: transform;
+  }
 
   /* ───── โมเดลตู้ Photo Booth 3D หน้าเมนูหลัก (/) ───── */
   .booth-kiosk-stage {
@@ -417,6 +448,61 @@
     will-change: filter, opacity;
   }
 
+  /* ───── 3D CoverFlow Gallery (/gallery?view=3d) ───── */
+  .cf-stage {
+    perspective: 1200px;
+    transform-style: preserve-3d;
+  }
+  .cf-card {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: min(56vw, 13.5rem);
+    height: min(76vw, 19.5rem);
+    border-radius: 1.25rem;
+    background: #ffffff;
+    padding: 0.45rem;
+    box-shadow: 0 24px 54px -18px rgba(15, 23, 42, 0.24), 0 0 0 1px rgba(15, 23, 42, 0.07);
+    transition: transform 0.44s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease, box-shadow 0.35s ease;
+    cursor: pointer;
+    will-change: transform, opacity;
+    -webkit-box-reflect: below 8px linear-gradient(transparent 68%, rgba(255, 255, 255, 0.26));
+  }
+  @media (min-width: 640px) {
+    .cf-card {
+      width: 15.5rem;
+      height: 22.5rem;
+      padding: 0.55rem;
+    }
+  }
+  .cf-card.is-center {
+    box-shadow:
+      0 32px 72px -18px rgba(236, 72, 153, 0.34),
+      0 0 0 2px rgba(236, 72, 153, 0.35),
+      inset 0 1px 0 rgba(255, 255, 255, 1);
+  }
+  .cf-card img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 0.85rem;
+    object-fit: contain;
+    background: #f4f4f7;
+  }
+  .cf-badge {
+    position: absolute;
+    left: 0.9rem;
+    top: 0.9rem;
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.92);
+    padding: 0.15rem 0.55rem;
+    font-size: 11px;
+    font-weight: 700;
+    color: #141418;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
+    backdrop-filter: blur(8px);
+  }
+
   /* ───── Viewfinder & Darkroom Camera Studio (/booth) ───── */
   .vf-corner {
     position: absolute;
@@ -571,10 +657,17 @@
     animation: gacha-card-spin-in 0.65s cubic-bezier(0.2, 0.9, 0.28, 1.08) both;
   }
 
-  /* ───── 3D Holographic Trading Card (/view) ───── */
+  /* ───── 3D Holographic Trading Card (/view — สองหน้า พลิกได้ 360°) ───── */
   .holo-stage {
-    perspective: 1100px;
+    perspective: 1200px;
     transform-style: preserve-3d;
+  }
+  .holo-flipper {
+    transform-style: preserve-3d;
+    transition: transform 0.72s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .holo-flipper.is-flipped {
+    transform: rotateY(180deg);
   }
   .holo-card {
     --rx: 0deg;
@@ -600,6 +693,41 @@
     position: relative;
     overflow: hidden;
     border-radius: 0.85rem;
+  }
+  .holo-front {
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+  }
+  .holo-back {
+    position: absolute;
+    inset: 0.5rem;
+    overflow: hidden;
+    border-radius: 0.85rem;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    transform: rotateY(180deg) translateZ(1px);
+    background: linear-gradient(145deg, #be123c 0%, #db2777 35%, #7c3aed 76%, #312e81 100%);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+  }
+  @media (min-width: 640px) {
+    .holo-back { inset: 0.625rem; }
+  }
+  .holo-ur .holo-back {
+    background: linear-gradient(140deg, #b45309 0%, #e11d48 34%, #7c3aed 68%, #0284c7 100%);
+  }
+  .holo-sr .holo-back {
+    background: linear-gradient(145deg, #0369a1 0%, #4f46e5 50%, #a21caf 100%);
+  }
+  .holo-r .holo-back {
+    background: linear-gradient(145deg, #334155 0%, #475569 48%, #6d28d9 100%);
+  }
+  .holo-back-pattern {
+    position: absolute;
+    inset: 0;
+    opacity: 0.16;
+    background-image: radial-gradient(rgba(255, 255, 255, 0.9) 1px, transparent 1px);
+    background-size: 14px 14px;
+    pointer-events: none;
   }
   .holo-foil,
   .holo-glare,
@@ -723,7 +851,12 @@
 @keyframes pulse-ring { 0% { box-shadow: 0 0 0 0 rgba(244, 63, 94, .28); } 70% { box-shadow: 0 0 0 24px rgba(244, 63, 94, 0); } 100% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0); } }
 @keyframes float-y { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
 @keyframes blob-float { 0% { transform: translate(0, 0) scale(1); } 50% { transform: translate(36px, -24px) scale(1.06); } 100% { transform: translate(-24px, 24px) scale(.96); } }
-@keyframes count-pop { 0% { transform: scale(.45); opacity: 0; } 25% { transform: scale(1.08); opacity: 1; } 70% { transform: scale(1); opacity: 1; } 100% { transform: scale(.88); opacity: 0; } }
+@keyframes count-pop {
+  0% { transform: perspective(900px) rotateX(-28deg) rotateY(14deg) scale(0.42); opacity: 0; }
+  26% { transform: perspective(900px) rotateX(4deg) rotateY(-3deg) scale(1.1); opacity: 1; }
+  68% { transform: perspective(900px) rotateX(0deg) rotateY(0deg) scale(1); opacity: 1; }
+  100% { transform: perspective(900px) rotateX(14deg) scale(0.86); opacity: 0; }
+}
 @keyframes count-ring { 0% { transform: scale(0.62); opacity: 0; } 25% { transform: scale(1); opacity: 0.95; } 100% { transform: scale(1.26); opacity: 0; } }
 @keyframes pop-in { 0% { transform: scale(.88); opacity: 0; } 65% { transform: scale(1.02); opacity: 1; } 100% { transform: scale(1); } }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
@@ -778,10 +911,16 @@
 .animate-shimmer { background-size: 220% 100%; animation: shimmer 5s linear infinite; }
 .progress-bar { transform-origin: left center; animation-name: progress; animation-timing-function: linear; animation-fill-mode: both; }
 
-/* ตัวเลขนับถอยหลัง: ขาวคมชัดสไตล์สตูดิโอ */
+/* ตัวเลขนับถอยหลัง 3D Extruded: ขาวคมชัดพร้อมความหนาไล่สีชมพู-ม่วงมีมิติ */
 .countdown-num {
   color: #fff;
-  text-shadow: 0 12px 48px rgba(0, 0, 0, .55), 0 2px 12px rgba(0, 0, 0, .35);
+  text-shadow:
+    0 2px 0 #fce7f3,
+    0 4px 0 #f472b6,
+    0 7px 0 #db2777,
+    0 10px 0 #9333ea,
+    0 14px 0 #581c87,
+    0 24px 56px rgba(0, 0, 0, .62);
 }
 
 @media (prefers-reduced-motion: reduce) {

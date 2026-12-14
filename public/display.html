@@ -175,6 +175,46 @@
           </aside>
         </section>
 
+        <!-- ───── Live 3D Photo Globe View (ลูกโลกภาพ 3 มิติ + โลโก้ อศ. 3D กลางแกน) ───── -->
+        <section id="viewGlobe" class="absolute inset-0 grid grid-cols-[minmax(0,1fr)_27vw] bg-[#f4f4f7]" hidden>
+          <div class="bg-studio-dots relative flex flex-col items-center justify-center overflow-hidden">
+            <div class="blob -left-[8vw] -top-[10vh] h-[46vh] w-[46vh] bg-violet-200"></div>
+            <div class="blob -bottom-[10vh] -right-[6vw] h-[46vh] w-[46vh] bg-rose-200" style="animation-delay: -5s"></div>
+            <canvas id="globeCanvas" class="relative z-10 h-full w-full"></canvas>
+            <div class="pointer-events-none absolute bottom-[2.2vh] left-1/2 z-20 flex -translate-x-1/2 items-center gap-[0.8vw] rounded-full bg-white/90 px-[1.5vw] py-[0.8vh] text-[1.85vh] font-semibold text-ink-800 shadow-[0_1vh_3vh_-0.8vh_rgba(15,23,42,0.14)] ring-1 ring-black/[0.06] backdrop-blur-xl">
+              <span class="h-[1vh] w-[1vh] rounded-full bg-brand animate-live"></span>
+              <span id="globeCountLine">3D Photo Globe · ลูกโลกภาพถ่าย อศ. แบบเรียลไทม์</span>
+            </div>
+          </div>
+
+          <aside class="flex min-h-0 flex-col border-l border-black/[0.06] bg-white/85 px-[1.5vw] py-[2.2vh] backdrop-blur-2xl">
+            <div class="flex shrink-0 items-center justify-between gap-2">
+              <div id="globeSpotBadge" class="inline-flex items-center gap-[0.55vw] rounded-full bg-ink-900 px-[1.1vw] py-[0.6vh] text-[1.75vh] font-bold text-white shadow-sm">
+                <i data-icon="sparkles" class="h-[1.8vh] w-[1.8vh] text-violet-300"></i> กำลังโคจรโฟกัสภาพ 3D
+              </div>
+            </div>
+
+            <div class="flex min-h-0 flex-1 items-center justify-center py-[1.6vh]">
+              <div class="photo-mount flex max-h-full max-w-full items-center justify-center p-[0.7vh]">
+                <img id="globeSpotImg" class="block max-h-[54vh] w-auto max-w-full rounded-[0.9vh] object-contain" alt="" />
+              </div>
+            </div>
+
+            <div id="globeSpotCard" class="flex shrink-0 items-center gap-[1vw] rounded-[1.8vh] bg-ink-50/90 p-[1vh] ring-1 ring-black/[0.06]" hidden>
+              <div class="shrink-0 rounded-[1.2vh] bg-white p-[0.65vh] shadow-sm ring-1 ring-black/[0.06]">
+                <img id="globeSpotQr" class="block h-[11.5vh] w-[11.5vh] rounded-[0.5vh]" alt="QR" />
+              </div>
+              <div class="min-w-0 flex-1">
+                <div id="globeSpotName" class="truncate text-[2.25vh] font-extrabold text-ink-950">—</div>
+                <div id="globeSpotSub" class="mt-[0.25vh] text-[1.55vh] tabular-nums text-ink-500">—</div>
+                <div class="mt-[0.7vh] inline-flex items-center gap-[0.35vw] rounded-full bg-violet-50 px-[0.7vw] py-[0.3vh] text-[1.35vh] font-bold text-violet-700 ring-1 ring-violet-200/80">
+                  <i data-icon="scan" class="h-[1.4vh] w-[1.4vh]"></i> สแกนรับภาพนี้
+                </div>
+              </div>
+            </div>
+          </aside>
+        </section>
+
         <!-- ───── หน้าจอต้อนรับ (ยังไม่มีภาพ) ───── -->
         <section id="viewWelcome" class="bg-studio-dots absolute inset-0 grid place-items-center overflow-hidden text-center" hidden>
           <div class="blob left-[10%] top-[10%] h-[50vh] w-[50vh] bg-rose-200"></div>
@@ -257,6 +297,7 @@
           <button class="btn btn-secondary btn-sm rounded-full" data-mode="slideshow"><i data-icon="image" class="h-4 w-4"></i> Slideshow</button>
           <button class="btn btn-secondary btn-sm rounded-full" data-mode="grid"><i data-icon="grid" class="h-4 w-4"></i> Grid Wall</button>
           <button class="btn btn-secondary btn-sm rounded-full" data-mode="mosaic"><i data-icon="sparkles" class="h-4 w-4 text-rose-500"></i> Mosaic อศ.</button>
+          <button class="btn btn-secondary btn-sm rounded-full" data-mode="globe"><i data-icon="sparkles" class="h-4 w-4 text-violet-600"></i> 3D Globe</button>
           <button id="btnMosaicExport" class="btn btn-secondary btn-sm rounded-full" data-mosaic-export hidden><i data-icon="download" class="h-4 w-4 text-violet-600"></i> โหลดโปสเตอร์ HD</button>
           <button class="btn btn-soft btn-sm rounded-full" data-lucky><i data-icon="trophy" class="h-4 w-4"></i> สุ่มผู้โชคดี</button>
           <button class="btn btn-secondary btn-sm rounded-full" data-fullscreen><i data-icon="maximize" class="h-4 w-4"></i> เต็มจอ</button>

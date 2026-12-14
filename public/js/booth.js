@@ -95,6 +95,8 @@ function go(name) {
   state.screen = name;
   lastActivity = Date.now();
   if (prev === 'select') stopSwatches();
+  if (name === 'attract') startAttract3D();
+  else stopAttract3D();
   attachVideoFor(name);
   renderSteps();
   ({ attract: enterAttract, checkin: enterCheckin, select: enterSelect, review: enterReview, result: enterResult })[name]?.();
@@ -209,9 +211,82 @@ function tickClock() {
   });
 }
 
-// ═════════ 1) Attract ═════════
+// ═════════ 1) Attract (3D Floating Studio Particles) ═════════
+let attract3dRaf = 0;
+let attract3dRunning = false;
+const attract3dPtr = { x: 0, y: 0 };
+const attract3dPts = Array.from({ length: 34 }, (_, i) => ({
+  x: ((i * 73) % 200) / 100 - 1,
+  y: ((i * 41) % 200) / 100 - 1,
+  z: 0.25 + ((i * 29) % 100) / 70,
+  vz: 0.0022 + (i % 5) * 0.0007,
+  r: 3.5 + (i % 4) * 2.4,
+  diamond: i % 3 === 0,
+  color: i % 3 === 0 ? 'rgba(244,63,94,0.28)' : i % 3 === 1 ? 'rgba(139,92,246,0.26)' : 'rgba(236,72,153,0.24)',
+}));
+
+function startAttract3D() {
+  const cv = $('#attract3dBg');
+  if (!cv || attract3dRunning || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  attract3dRunning = true;
+  const draw = () => {
+    if (!attract3dRunning) return;
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    if (cv.width !== w || cv.height !== h) {
+      cv.width = w;
+      cv.height = h;
+    }
+    const ctx = cv.getContext('2d');
+    ctx.clearRect(0, 0, w, h);
+    const cx = w / 2 + attract3dPtr.x * 28;
+    const cy = h / 2 + attract3dPtr.y * 22;
+    const f = Math.min(w, h) * 0.65;
+    for (const p of attract3dPts) {
+      p.z -= p.vz;
+      if (p.z < 0.16) p.z = 1.68;
+      const k = f / p.z;
+      const sx = cx + p.x * k;
+      const sy = cy + p.y * k;
+      const rad = Math.max(1.5, (p.r / p.z) * 0.85);
+      const alpha = Math.min(1, Math.max(0, (1.68 - p.z) * 0.85)) * Math.min(1, (p.z - 0.16) * 3.5);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = p.color;
+      ctx.translate(sx, sy);
+      if (p.diamond) {
+        ctx.rotate(p.z * 2.2);
+        ctx.beginPath();
+        ctx.moveTo(0, -rad * 1.4);
+        ctx.lineTo(rad * 0.45, -rad * 0.45);
+        ctx.lineTo(rad * 1.4, 0);
+        ctx.lineTo(rad * 0.45, rad * 0.45);
+        ctx.lineTo(0, rad * 1.4);
+        ctx.lineTo(-rad * 0.45, rad * 0.45);
+        ctx.lineTo(-rad * 1.4, 0);
+        ctx.lineTo(-rad * 0.45, -rad * 0.45);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.arc(0, 0, rad, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+    attract3dRaf = requestAnimationFrame(draw);
+  };
+  attract3dRaf = requestAnimationFrame(draw);
+}
+
+function stopAttract3D() {
+  attract3dRunning = false;
+  cancelAnimationFrame(attract3dRaf);
+}
+
 function enterAttract() {
   renderStatusBar();
+  startAttract3D();
 }
 
 async function startSession() {
@@ -1182,7 +1257,33 @@ function bindEvents() {
   });
   $('#btnToggleOsk').addEventListener('click', () => setOskVisible($('#osk').hidden));
 
-  // Select
+  // Select (+ เอฟเฟกต์เอียง 3 มิติเมื่อเลื่อนเมาส์บนการ์ดกรอบรูป)
+  $('#templateList').addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'touch') return;
+    const card = e.target.closest('.option-card');
+    if (!card) return;
+    const r = card.getBoundingClientRect();
+    const nx = ((e.clientX - r.left) / r.width) * 2 - 1;
+    const ny = ((e.clientY - r.top) / r.height) * 2 - 1;
+    card.style.setProperty('--ry', `${(nx * 9).toFixed(1)}deg`);
+    card.style.setProperty('--rx', `${(-ny * 7).toFixed(1)}deg`);
+  });
+  $('#templateList').addEventListener('pointerout', (e) => {
+    const card = e.target.closest('.option-card');
+    if (card && !card.contains(e.relatedTarget)) {
+      card.style.setProperty('--ry', '0deg');
+      card.style.setProperty('--rx', '0deg');
+    }
+  });
+  window.addEventListener(
+    'pointermove',
+    (e) => {
+      if (state.screen !== 'attract' || e.pointerType === 'touch') return;
+      attract3dPtr.x = (e.clientX / window.innerWidth) * 2 - 1;
+      attract3dPtr.y = (e.clientY / window.innerHeight) * 2 - 1;
+    },
+    { passive: true },
+  );
   $('#templateList').addEventListener('click', (e) => {
     const card = e.target.closest('[data-tpl]');
     if (!card) return;

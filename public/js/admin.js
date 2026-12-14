@@ -1509,6 +1509,7 @@ function tabGallery(m) {
         <a href="/display" target="_blank" rel="noopener" class="btn btn-dark btn-sm">${icon('monitor', 'w-4 h-4')} เปิด /display</a>
         <a href="/display?mode=grid" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">${icon('grid', 'w-4 h-4')} Grid Wall</a>
         <a href="/display?mode=mosaic" target="_blank" rel="noopener" class="btn btn-soft btn-sm">${icon('sparkles', 'w-4 h-4')} Mosaic อศ.</a>
+        <a href="/display?mode=globe" target="_blank" rel="noopener" class="btn btn-secondary btn-sm text-violet-700">${icon('sparkles', 'w-4 h-4 text-violet-600')} 3D Globe</a>
       </div>
     </div>
     <div data-display-cfg class="mb-4 rounded-2xl bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)] ring-1 ring-black/[0.06]"></div>

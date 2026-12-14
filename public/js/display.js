@@ -13,6 +13,7 @@
 import QRCode from './vendor/qrcode.mjs';
 import * as audio from './audio.js';
 import { hydrateIcons, icon } from './icons.js';
+import { PhotoGlobe3D } from './globe3d.js';
 import { MosaicWall, exportMosaicPoster } from './mosaic.js';
 import { $, $$, clamp, esc, fmtTime, keepScreenAwake, publicUrl, registerServiceWorker } from './util.js';
 
@@ -38,7 +39,11 @@ const BASE_URL = q.get('base') || '';
 const RELOAD_MIN = q.has('reload') ? Number(q.get('reload')) : 360;
 const AUTO_DRAW = q.get('draw') === '1';
 
-const normalizeMode = (m) => (m === 'grid' || m === 'mosaic' ? m : 'slideshow');
+const normalizeMode = (m) => {
+  if (m === 'grid' || m === 'mosaic' || m === 'globe') return m;
+  if (m === '3d') return 'globe';
+  return 'slideshow';
+};
 
 const state = {
   mode: normalizeMode(q.get('mode') || localStorage.getItem('asbooth.display.mode')),
@@ -69,6 +74,7 @@ const state = {
 };
 const qrCache = new Map();
 const mosaicWall = new MosaicWall($('#mosaicCanvas'));
+const photoGlobe = new PhotoGlobe3D($('#globeCanvas'));
 
 // ───── Utilities ─────
 function preload(url) {
@@ -370,9 +376,12 @@ function updateViews() {
   $('#viewSlideshow').hidden = empty || state.mode !== 'slideshow';
   $('#viewGrid').hidden = empty || state.mode !== 'grid';
   $('#viewMosaic').hidden = empty || state.mode !== 'mosaic';
+  $('#viewGlobe').hidden = empty || state.mode !== 'globe';
   if (empty) $('#gridSpot').hidden = true;
   if (!empty && state.mode === 'mosaic') mosaicWall.start();
   else mosaicWall.stop();
+  if (!empty && state.mode === 'globe') photoGlobe.start();
+  else photoGlobe.stop();
   syncModeButtons();
 }
 
@@ -543,6 +552,51 @@ async function showMosaicItem(item, fresh = false) {
   await Promise.all([qrPromise, mosaicPromise]);
 }
 
+// ───── Live 3D Photo Globe (ลูกโลกภาพ 3 มิติ + แกน อศ. 3D) ─────
+async function showGlobeItem(item, fresh = false) {
+  state.current = item;
+
+  const countLine = $('#globeCountLine');
+  if (countLine) {
+    const n = (state.total || state.items.length).toLocaleString('th-TH');
+    countLine.textContent = `3D Photo Globe · โคจรภาพความทรงจำทั้งหมด ${n} ภาพ`;
+  }
+
+  const badge = $('#globeSpotBadge');
+  if (badge) {
+    badge.className = fresh
+      ? 'inline-flex items-center gap-[0.55vw] rounded-full bg-brand px-[1.2vw] py-[0.65vh] text-[1.85vh] font-extrabold text-white shadow-[0_1vh_2.5vh_-0.5vh_rgba(244,63,94,0.45)] animate-pop-in'
+      : 'inline-flex items-center gap-[0.55vw] rounded-full bg-ink-900 px-[1.1vw] py-[0.6vh] text-[1.75vh] font-bold text-white shadow-sm';
+    badge.innerHTML = fresh
+      ? `${icon('sparkles', 'h-[1.9vh] w-[1.9vh] text-white')} ภาพใหม่ล่าสุด! เข้าร่วมวงโคจร 3D`
+      : `${icon('sparkles', 'h-[1.8vh] w-[1.8vh] text-violet-300')} กำลังโคจรโฟกัสภาพ 3D`;
+  }
+
+  const img = $('#globeSpotImg');
+  if (img) {
+    img.src = item.url;
+    img.classList.remove('animate-pop-in');
+    void img.offsetWidth;
+    img.classList.add('animate-pop-in');
+  }
+  const nameEl = $('#globeSpotName');
+  if (nameEl) nameEl.textContent = item.nickname || `ผู้ร่วมสนุก #${item.seq}`;
+  const subEl = $('#globeSpotSub');
+  if (subEl) subEl.textContent = `#${item.seq} · ${fmtTime(item.createdAt)}`;
+
+  const qrPromise = qrFor(item).then((src) => {
+    const qrEl = $('#globeSpotQr');
+    const cardEl = $('#globeSpotCard');
+    if (qrEl) qrEl.src = src;
+    if (cardEl) cardEl.hidden = false;
+  });
+
+  const globePromise = photoGlobe.update(state.items).then(() => {
+    photoGlobe.focusItem(item, { fresh });
+  });
+  await Promise.all([qrPromise, globePromise]);
+}
+
 // ───── Main loop ─────
 function schedule(ms) {
   clearTimeout(state.timer);
@@ -557,9 +611,11 @@ async function advance() {
     return schedule(INTERVAL_MS);
   }
 
-  // โหมด Mosaic: เริ่มวาดตราโรงเรียนทันทีไม่ต้องรอโหลดภาพเต็มของ Spotlight
+  // โหมด Mosaic / Globe: เริ่มวาดทันทีไม่ต้องรอโหลดภาพเต็มของ Spotlight
   if (state.mode === 'mosaic') {
     mosaicWall.update(state.items, mosaicTargetPx()).catch(() => {});
+  } else if (state.mode === 'globe') {
+    photoGlobe.update(state.items).catch(() => {});
   }
 
   // 1) มีภาพใหม่ → Spotlight 10 วินาที
@@ -576,6 +632,9 @@ async function advance() {
       await showGridSpot(item);
     } else if (state.mode === 'mosaic') {
       await showMosaicItem(item, true);
+      state.index = state.items.findIndex((x) => x.id === item.id);
+    } else if (state.mode === 'globe') {
+      await showGlobeItem(item, true);
       state.index = state.items.findIndex((x) => x.id === item.id);
     } else {
       await showSlide(item, true);
@@ -600,6 +659,7 @@ async function advance() {
     try {
       await preload(item.url);
       if (state.mode === 'mosaic') await showMosaicItem(item, false);
+      else if (state.mode === 'globe') await showGlobeItem(item, false);
       else await showSlide(item, false);
       preloadNext();
       return schedule(INTERVAL_MS);
@@ -651,6 +711,8 @@ async function poll() {
       renderGrid();
     } else if (state.mode === 'mosaic' && !state.spotlight && state.items.length) {
       mosaicWall.update(state.items, mosaicTargetPx()).catch(() => {});
+    } else if (state.mode === 'globe' && !state.spotlight && state.items.length) {
+      photoGlobe.update(state.items).catch(() => {});
     }
     const wasFirst = state.firstLoad;
     state.firstLoad = false;
@@ -679,7 +741,14 @@ function showHint(text, ms = 1800) {
 function setMode(mode) {
   state.mode = normalizeMode(mode);
   localStorage.setItem('asbooth.display.mode', state.mode);
-  const label = state.mode === 'mosaic' ? 'โหมด Photo Mosaic ตรา อศ.' : state.mode === 'grid' ? 'โหมด Grid Wall' : 'โหมด Slideshow';
+  const label =
+    state.mode === 'globe'
+      ? 'โหมด 3D Photo Globe'
+      : state.mode === 'mosaic'
+        ? 'โหมด Photo Mosaic ตรา อศ.'
+        : state.mode === 'grid'
+          ? 'โหมด Grid Wall'
+          : 'โหมด Slideshow';
   showHint(label);
   $('#gridSpot').hidden = true;
   state.spotlight = false;
@@ -710,7 +779,7 @@ async function handleMosaicExport() {
   }
 }
 
-const MODE_ORDER = ['slideshow', 'grid', 'mosaic'];
+const MODE_ORDER = ['slideshow', 'grid', 'mosaic', 'globe'];
 $('#modeToggle').addEventListener('click', () => {
   const next = MODE_ORDER[(MODE_ORDER.indexOf(state.mode) + 1) % MODE_ORDER.length];
   setMode(next);
@@ -721,6 +790,7 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'g' || e.key === 'G') setMode('grid');
   if (e.key === 's' || e.key === 'S') setMode('slideshow');
   if (e.key === 'm' || e.key === 'M') setMode('mosaic');
+  if (e.key === '3') setMode('globe');
   if (e.key === 'ArrowRight' || e.key === ' ') advance();
   if (e.key === 'f' || e.key === 'F') toggleFullscreen();
   if (e.key === 'h' || e.key === 'H') location.href = '/';
@@ -729,6 +799,7 @@ document.addEventListener('dblclick', toggleFullscreen);
 window.addEventListener('resize', () => {
   if (state.mode === 'grid' && !state.spotlight && state.items.length) renderGrid();
   if (state.mode === 'mosaic' && state.items.length) mosaicWall.update(state.items, mosaicTargetPx()).catch(() => {});
+  if (state.mode === 'globe' && state.items.length) photoGlobe.resize();
 });
 
 function toggleFullscreen() {

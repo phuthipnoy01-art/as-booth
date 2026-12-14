@@ -16,10 +16,11 @@
     <link rel="stylesheet" href="/css/app.css" />
   </head>
   <body class="bg-aurora bg-studio-dots min-h-full overflow-x-hidden">
-    <!-- แสงสตูดิโอฟุ้งบางเบา -->
+    <!-- แสงสตูดิโอฟุ้งบางเบา + พื้นกริดมิติ 3 มิติ -->
     <div class="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
       <div class="blob -left-40 -top-44 h-[34rem] w-[34rem] bg-rose-200"></div>
       <div class="blob -right-36 top-20 h-[30rem] w-[30rem] bg-violet-200" style="animation-delay: -7s"></div>
+      <div class="studio-floor-3d"></div>
     </div>
 
     <div class="relative mx-auto flex min-h-viewport max-w-6xl flex-col px-5 py-5 sm:px-8 lg:px-10">
@@ -38,21 +39,23 @@
         </div>
       </header>
 
-      <!-- ───── Editorial Hero ───── -->
-      <section class="mt-9 text-center animate-slide-up sm:mt-12">
-        <img src="/logo.svg" alt="AS-Booth โลโก้โรงเรียนอนุสรณ์ศุภมาศ" class="as-logo animate-float mx-auto mb-5 h-24 w-24 sm:h-28 sm:w-28" />
+      <!-- ───── Editorial 3D Hero (โลโก้ อศ. 3 มิติหมุนได้ 360°) ───── -->
+      <section class="mt-6 text-center animate-slide-up sm:mt-8">
+        <div class="relative mx-auto mb-3 flex w-fit flex-col items-center">
+          <canvas id="heroEmblem3d" width="272" height="272" class="block h-[136px] w-[136px] touch-none select-none" title="ลากหมุนโลโก้ อศ. 3 มิติได้ 360°" aria-label="โลโก้โรงเรียนอนุสรณ์ศุภมาศ 3 มิติ"></canvas>
+        </div>
         <span class="chip bg-white/90 px-3.5 py-1 text-xs font-semibold tracking-wider text-ink-600 shadow-sm ring-1 ring-black/[0.06] backdrop-blur">
           <span class="h-1.5 w-1.5 rounded-full bg-rose-500 animate-live"></span>
-          MINIMAL PHOTO STUDIO
+          3D INTERACTIVE PHOTO STUDIO
         </span>
-        <h1 class="mt-5 text-balance text-4xl font-extrabold leading-[1.12] tracking-[-0.03em] text-ink-950 sm:text-5xl lg:text-[3.5rem]">
+        <h1 class="mt-4 text-balance text-4xl font-extrabold leading-[1.12] tracking-[-0.03em] text-ink-950 sm:text-5xl lg:text-[3.5rem]">
           ยินดีต้อนรับสู่ <span class="text-gradient" data-text="brandName">AS-Booth</span>
         </h1>
-        <p class="mx-auto mt-3.5 max-w-xl text-base text-ink-500 sm:text-lg">เลือกโหมดที่ต้องการใช้งาน — ครบทั้งหน้าตู้ถ่ายรูป จอโชว์เรียลไทม์ แกลเลอรี และหลังบ้านในเว็บเดียว</p>
+        <p class="mx-auto mt-3 max-w-xl text-base text-ink-500 sm:text-lg">เวทีสตูดิโอ 3 มิติ — ลากหมุนโลโก้ อศ. ได้ 360° และคลิกโมเดลแต่ละเครื่องเพื่อซูมเข้าสู่โหมดใช้งานจริง</p>
       </section>
 
-      <!-- ───── Bento Mode Cards (โมเดล 3D ครบทั้ง 3 โหมด + ซูมเข้าเมนู) ───── -->
-      <section class="mt-9 grid gap-5 lg:grid-cols-3">
+      <!-- ───── Bento Mode Cards (เวทีสตูดิโอ 3D ครบทั้ง 3 โหมด + ซูมเข้าเมนู) ───── -->
+      <section id="studioStage3d" class="studio-stage-3d mt-8 grid gap-5 lg:grid-cols-3">
         <!-- 1) ตู้ถ่ายรูป (โมเดลตู้ Photobooth 3D โลโก้ อศ.) -->
         <a
           href="/booth"
@@ -139,7 +142,8 @@
           <div class="mt-auto grid grid-cols-2 gap-2 pt-2">
             <a href="/display?mode=slideshow" data-portal-link class="btn btn-dark btn-sm h-10 rounded-full text-xs sm:text-sm"><i data-icon="image" class="h-4 w-4"></i> Slideshow</a>
             <a href="/display?mode=grid" data-portal-link class="btn btn-secondary btn-sm h-10 rounded-full text-xs sm:text-sm"><i data-icon="grid" class="h-4 w-4 text-ink-600"></i> Grid Wall</a>
-            <a href="/display?mode=mosaic" data-portal-link class="btn btn-soft btn-sm col-span-2 h-10 rounded-full text-xs sm:text-sm"><i data-icon="sparkles" class="h-4 w-4"></i> Photo Mosaic ตราโรงเรียน อศ.</a>
+            <a href="/display?mode=mosaic" data-portal-link class="btn btn-soft btn-sm h-10 rounded-full text-xs sm:text-sm"><i data-icon="sparkles" class="h-4 w-4"></i> Mosaic อศ.</a>
+            <a href="/display?mode=globe" data-portal-link class="btn btn-sm h-10 rounded-full bg-violet-50 text-xs text-violet-700 ring-1 ring-violet-200/80 hover:bg-violet-100 sm:text-sm"><i data-icon="sparkles" class="h-4 w-4 text-violet-600"></i> 3D Globe</a>
           </div>
         </div>
 

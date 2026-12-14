@@ -68,6 +68,14 @@
                   <i data-icon="x" class="h-4 w-4"></i>
                 </button>
               </div>
+              <div class="flex rounded-xl bg-ink-100/90 p-0.5 ring-1 ring-black/[0.06]" role="group" aria-label="รูปแบบการแสดงผล">
+                <button type="button" id="btnViewGrid" class="inline-flex h-9 items-center gap-1.5 rounded-[0.65rem] bg-ink-900 px-3 text-xs font-bold text-white shadow-sm transition">
+                  <i data-icon="grid" class="h-3.5 w-3.5"></i> ตาราง
+                </button>
+                <button type="button" id="btnView3D" class="inline-flex h-9 items-center gap-1.5 rounded-[0.65rem] px-3 text-xs font-bold text-ink-600 transition hover:text-ink-950">
+                  <i data-icon="sparkles" class="h-3.5 w-3.5 text-rose-500"></i> 3D Flow
+                </button>
+              </div>
               <button type="button" id="btnSort" class="btn btn-secondary btn-sm h-10 rounded-xl">ใหม่ล่าสุด</button>
               <button type="button" id="btnRefresh" class="btn btn-secondary btn-sm h-10 rounded-xl" title="โหลดภาพใหม่">
                 <i data-icon="refresh" class="h-4 w-4"></i> <span class="hidden sm:inline">รีเฟรช</span>
@@ -78,6 +86,31 @@
               <span>แตะที่ภาพเพื่อดูขนาดเต็มและบันทึก</span>
             </div>
           </div>
+
+          <!-- โหมด 3D CoverFlow (พลิกเลื่อนแผ่นรูป 3 มิติ) -->
+          <section id="coverflowWrap" class="relative mb-4 flex flex-col items-center" hidden>
+            <div class="relative w-full overflow-hidden rounded-[2rem] bg-white/65 py-6 shadow-[0_24px_60px_-28px_rgba(15,23,42,0.16)] ring-1 ring-black/[0.06] backdrop-blur-xl">
+              <div class="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-rose-100/35 via-violet-100/20 to-transparent"></div>
+              <button type="button" id="cfPrev" class="absolute left-3 top-1/2 z-30 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-white/95 text-ink-900 shadow-lg ring-1 ring-black/[0.08] backdrop-blur transition hover:scale-105 hover:bg-white sm:left-5" aria-label="ภาพก่อนหน้า">
+                <i data-icon="left" class="h-5 w-5"></i>
+              </button>
+              <div id="cfStage" class="cf-stage relative mx-auto h-[22rem] w-full touch-pan-y select-none sm:h-[26rem]"></div>
+              <button type="button" id="cfNext" class="absolute right-3 top-1/2 z-30 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-white/95 text-ink-900 shadow-lg ring-1 ring-black/[0.08] backdrop-blur transition hover:scale-105 hover:bg-white sm:right-5" aria-label="ภาพถัดไป">
+                <i data-icon="right" class="h-5 w-5"></i>
+              </button>
+            </div>
+
+            <div class="mt-4 flex flex-wrap items-center justify-center gap-3">
+              <div class="text-center sm:text-left">
+                <div id="cfTitle" class="text-base font-extrabold text-ink-950 sm:text-lg">—</div>
+                <div id="cfSub" class="text-xs font-medium tabular-nums text-ink-500">—</div>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" id="cfOpenFull" class="btn btn-dark btn-sm rounded-full px-5"><i data-icon="maximize" class="h-4 w-4"></i> ดูภาพเต็ม</button>
+                <a id="cfOpenCard" href="#" target="_blank" rel="noopener" class="btn btn-soft btn-sm rounded-full px-5"><i data-icon="sparkles" class="h-4 w-4"></i> การ์ด 3D</a>
+              </div>
+            </div>
+          </section>
 
           <!-- ตารางภาพสไตล์ Korean Photo Studio -->
           <div id="photoGrid" class="grid grid-cols-2 gap-3.5 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5"></div>

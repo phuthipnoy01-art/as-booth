@@ -63,6 +63,7 @@ function getCardRarity(photoId) {
 
 const holo = {
   enabled: true,
+  flipped: false,
   rarity: null,
   gyroListening: false,
   needsGyroPerm: isIOS && typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function',
@@ -163,11 +164,42 @@ async function requestGyroIfNeeded() {
   return false;
 }
 
+function populateCardBack(photoId) {
+  const r = holo.rarity;
+  if (!r) return;
+  const codeEl = $('#backRarityCode');
+  const titleEl = $('#backRarityTitle');
+  const auraEl = $('#backAuraBadge');
+  const evEl = $('#backEventLine');
+  const serEl = $('#backSerialLine');
+  if (codeEl) codeEl.textContent = r.code;
+  if (titleEl) titleEl.textContent = r.title;
+  if (auraEl) auraEl.textContent = `✦ ${r.aura}`;
+  if (evEl) evEl.textContent = $('#eventName')?.textContent || brand;
+  if (serEl) serEl.textContent = `ID · ${String(photoId || '').slice(-8).toUpperCase()}`;
+}
+
+function toggleCardFlip() {
+  const flipper = $('#holoFlipper');
+  const btn = $('#btnHoloFlip');
+  if (!flipper) return;
+  holo.flipped = !holo.flipped;
+  flipper.classList.toggle('is-flipped', holo.flipped);
+  if (btn) {
+    btn.classList.toggle('bg-violet-600', holo.flipped);
+    btn.classList.toggle('text-white', holo.flipped);
+    btn.classList.toggle('bg-white', !holo.flipped);
+    btn.classList.toggle('text-violet-600', !holo.flipped);
+  }
+  audio.tap();
+}
+
 function initHoloCard(photoId) {
   const card = $('#holoCard');
   if (!card) return;
   holo.rarity = getCardRarity(photoId);
   syncHoloPill();
+  populateCardBack(photoId);
 
   const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   if (!reduceMotion) {
@@ -197,6 +229,7 @@ function initHoloCard(photoId) {
     card.addEventListener('pointerup', () => {
       if (holo.needsGyroPerm && !holo.gyroListening) requestGyroIfNeeded();
     });
+    card.addEventListener('dblclick', toggleCardFlip);
   }
 
   if (holo.raf) cancelAnimationFrame(holo.raf);
@@ -255,7 +288,11 @@ async function loadConfig() {
       brand = config.brandName;
       $('#brandName').textContent = brand;
     }
-    if (config?.eventName) $('#eventName').textContent = config.eventName;
+    if (config?.eventName) {
+      $('#eventName').textContent = config.eventName;
+      const backEv = $('#backEventLine');
+      if (backEv) backEv.textContent = config.eventName;
+    }
     document.title = `รับภาพของคุณ — ${config?.eventName || brand}`;
   } catch {
     /* ใช้ค่าเริ่มต้น */
@@ -397,8 +434,10 @@ async function renderViewQr() {
     });
     const inlineImg = $('#viewQrImg');
     const modalImg = $('#qrModalImg');
+    const backImg = $('#backQrImg');
     if (inlineImg) inlineImg.src = viewQrSrc;
     if (modalImg) modalImg.src = viewQrSrc;
+    if (backImg) backImg.src = viewQrSrc;
   } catch (err) {
     console.warn('QR render failed', err);
   }
@@ -634,6 +673,7 @@ bindGachaEvents();
 $('#btnSave').addEventListener('click', () => (isIOS ? share() : download()));
 $('#btnShare').addEventListener('click', share);
 $('#btnPrint').addEventListener('click', doPrint);
+$('#btnHoloFlip')?.addEventListener('click', toggleCardFlip);
 $('#btnHoloToggle')?.addEventListener('click', async () => {
   if (holo.enabled && holo.needsGyroPerm && !holo.gyroListening) {
     const granted = await requestGyroIfNeeded();

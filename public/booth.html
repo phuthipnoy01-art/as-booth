@@ -16,9 +16,10 @@
     <!-- จุดลับเข้าหน้า Admin: แตะมุมซ้ายบน 5 ครั้ง (หรือกด Ctrl + Shift + A) -->
     <div id="adminHotspot" class="fixed left-0 top-0 z-[150] h-24 w-24" aria-hidden="true"></div>
 
-    <!-- ═════════ 1) หน้าแรก (Flagship Split Studio Mirror) ═════════ -->
+    <!-- ═════════ 1) หน้าแรก (Flagship Split Studio Mirror + 3D Particles) ═════════ -->
     <section id="screen-attract" class="screen bg-aurora bg-studio-dots text-ink-900">
       <video id="attractVideo" class="absolute inset-0 h-full w-full scale-110 object-cover opacity-[0.05] blur-3xl" muted playsinline autoplay></video>
+      <canvas id="attract3dBg" class="pointer-events-none absolute inset-0 z-0 h-full w-full"></canvas>
       <div class="blob -left-40 -top-40 h-[36rem] w-[36rem] bg-rose-200"></div>
       <div class="blob -right-32 top-1/4 h-[32rem] w-[32rem] bg-violet-200" style="animation-delay: -6s"></div>
       <div class="blob bottom-[-12rem] left-1/3 h-[30rem] w-[30rem] bg-pink-200" style="animation-delay: -11s"></div>
@@ -259,8 +260,8 @@
             <span class="vf-corner vf-bl !h-8 !w-8" aria-hidden="true"></span>
             <span class="vf-corner vf-br !h-8 !w-8" aria-hidden="true"></span>
 
-            <!-- ตัวเลขนับถอยหลังพร้อมวงแหวนแสง -->
-            <div class="pointer-events-none absolute inset-0 grid place-items-center">
+            <!-- ตัวเลขนับถอยหลัง 3D Extruded พร้อมวงแหวนแสง -->
+            <div class="pointer-events-none absolute inset-0 grid place-items-center" style="perspective:900px">
               <div id="countRing" class="count-ring-halo" hidden></div>
               <span id="countdownNum" class="countdown-num relative z-10 text-[min(40vh,22rem)] font-extrabold leading-none"></span>
             </div>

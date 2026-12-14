@@ -1,5 +1,6 @@
 // ───── เมนูหลัก (/) — เลือกโหมด: ตู้ถ่ายรูป · จอประชาสัมพันธ์ · ผู้ดูแลระบบ ─────
 import { STORE_QUEUE, idb } from './db.js';
+import { Emblem3DWidget } from './emblem3d.js';
 import { hydrateIcons, icon } from './icons.js';
 import { DEFAULT_SETTINGS, getSettings } from './settings.js';
 import { $, $$, esc, fmtTime, registerServiceWorker, toast } from './util.js';
@@ -249,9 +250,51 @@ function initAll3DCards() {
   });
 }
 
+function initStudioStageParallax() {
+  const stage = $('#studioStage3d');
+  if (!stage || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  let targetRx = 0;
+  let targetRy = 0;
+  let curRx = 0;
+  let curRy = 0;
+  let raf = 0;
+
+  const tick = () => {
+    curRx += (targetRx - curRx) * 0.08;
+    curRy += (targetRy - curRy) * 0.08;
+    stage.style.setProperty('--stage-rx', `${curRx.toFixed(2)}deg`);
+    stage.style.setProperty('--stage-ry', `${curRy.toFixed(2)}deg`);
+    if (Math.abs(targetRx - curRx) > 0.02 || Math.abs(targetRy - curRy) > 0.02) {
+      raf = requestAnimationFrame(tick);
+    } else {
+      raf = 0;
+    }
+  };
+
+  window.addEventListener(
+    'pointermove',
+    (e) => {
+      if (e.pointerType === 'touch' || portalBusy) return;
+      const nx = (e.clientX / window.innerWidth) * 2 - 1;
+      const ny = (e.clientY / window.innerHeight) * 2 - 1;
+      targetRy = nx * 1.8;
+      targetRx = -ny * 1.4;
+      if (!raf) raf = requestAnimationFrame(tick);
+    },
+    { passive: true },
+  );
+  window.addEventListener('pointerleave', () => {
+    targetRx = 0;
+    targetRy = 0;
+    if (!raf) raf = requestAnimationFrame(tick);
+  });
+}
+
 window.addEventListener('pageshow', cleanupMenuPortals);
 applyBranding();
+if ($('#heroEmblem3d')) new Emblem3DWidget($('#heroEmblem3d'), { size: 136 });
 initAll3DCards();
+initStudioStageParallax();
 tickClock();
 setInterval(tickClock, 10_000);
 renderShortcuts();

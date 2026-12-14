@@ -26,6 +26,8 @@ let loadingMore = false;
 let sortAsc = false;
 let query = '';
 let filtered = [];
+let viewMode = new URLSearchParams(location.search).get('view') === '3d' ? '3d' : 'grid';
+let cfIndex = 0;
 let lbIndex = -1;
 let lbFile = null;
 let lbExt = 'jpg';
@@ -121,23 +123,90 @@ function getFilteredItems() {
   });
 }
 
+function syncViewModeButtons() {
+  const is3d = viewMode === '3d';
+  const bG = $('#btnViewGrid');
+  const b3 = $('#btnView3D');
+  if (bG) bG.className = `inline-flex h-9 items-center gap-1.5 rounded-[0.65rem] px-3 text-xs font-bold transition ${!is3d ? 'bg-ink-900 text-white shadow-sm' : 'text-ink-600 hover:text-ink-950'}`;
+  if (b3) b3.className = `inline-flex h-9 items-center gap-1.5 rounded-[0.65rem] px-3 text-xs font-bold transition ${is3d ? 'bg-ink-900 text-white shadow-sm' : 'text-ink-600 hover:text-ink-950'}`;
+}
+
+function renderCoverFlow() {
+  const wrap = $('#coverflowWrap');
+  const stage = $('#cfStage');
+  if (!wrap || !stage) return;
+  if (viewMode !== '3d' || !filtered.length) {
+    wrap.hidden = true;
+    return;
+  }
+  wrap.hidden = false;
+  cfIndex = Math.max(0, Math.min(filtered.length - 1, cfIndex));
+
+  const isNarrow = window.innerWidth < 640;
+  const stepX = isNarrow ? 105 : 152;
+  const start = Math.max(0, cfIndex - 4);
+  const end = Math.min(filtered.length - 1, cfIndex + 4);
+
+  const cards = [];
+  for (let i = start; i <= end; i++) {
+    const it = filtered[i];
+    const d = i - cfIndex;
+    const absD = Math.abs(d);
+    const sign = Math.sign(d);
+    const tx = d === 0 ? 0 : sign * (stepX * 0.72 + (absD - 1) * stepX * 0.62);
+    const tz = d === 0 ? 70 : -90 - absD * 58;
+    const ry = d === 0 ? 0 : -sign * Math.min(54, 34 + absD * 6);
+    const sc = d === 0 ? 1.04 : Math.max(0.66, 0.9 - absD * 0.075);
+    const op = d === 0 ? 1 : Math.max(0.28, 0.92 - absD * 0.18);
+    const zIdx = 20 - absD;
+    cards.push(`
+      <button type="button" data-cf="${i}" class="cf-card ${d === 0 ? 'is-center' : ''}" style="z-index:${zIdx};opacity:${op.toFixed(2)};transform:translate(-50%,-50%) translate3d(${tx.toFixed(0)}px,0,${tz.toFixed(0)}px) rotateY(${ry.toFixed(1)}deg) scale(${sc.toFixed(3)})">
+        <img src="${esc(it.thumb)}" alt="ภาพ #${it.seq}" draggable="false" />
+        <span class="cf-badge">#${it.seq}</span>
+      </button>`);
+  }
+  stage.innerHTML = cards.join('');
+
+  const cur = filtered[cfIndex];
+  $('#cfTitle').textContent = cur.nickname ? `#${cur.seq} · ${cur.nickname}` : `ภาพ #${cur.seq}`;
+  $('#cfSub').textContent = `${fmtTime(cur.createdAt)} · ภาพที่ ${cfIndex + 1} / ${filtered.length}`;
+  $('#cfOpenCard').href = `/view?id=${encodeURIComponent(cur.id)}`;
+  $('#cfPrev').disabled = cfIndex <= 0;
+  $('#cfNext').disabled = cfIndex >= filtered.length - 1;
+}
+
+function setViewMode(mode) {
+  viewMode = mode === '3d' ? '3d' : 'grid';
+  renderGrid();
+}
+
 function renderGrid() {
   filtered = getFilteredItems();
   const q = query.trim();
   $('#btnClearSearch').hidden = !q;
   $('#btnSort').textContent = sortAsc ? 'เก่าสุดก่อน' : 'ใหม่ล่าสุด';
+  syncViewModeButtons();
   $('#countLine').textContent = q
     ? `พบ ${filtered.length.toLocaleString('th-TH')} ภาพ จากที่โหลดแล้ว ${allItems.length.toLocaleString('th-TH')} ภาพ`
     : `ทั้งหมด ${visibleTotal.toLocaleString('th-TH')} ภาพ`;
 
   const grid = $('#photoGrid');
   const empty = $('#emptyBox');
+  const cfWrap = $('#coverflowWrap');
   if (!filtered.length) {
     grid.innerHTML = '';
+    grid.hidden = false;
+    if (cfWrap) cfWrap.hidden = true;
     empty.hidden = false;
     $('#emptyText').textContent = q ? `ไม่พบภาพที่ตรงกับ "${q}"` : 'ยังไม่มีภาพในแกลเลอรี — มาร่วมถ่ายรูปที่บูธกันเถอะ!';
+  } else if (viewMode === '3d') {
+    empty.hidden = true;
+    grid.hidden = true;
+    renderCoverFlow();
   } else {
     empty.hidden = true;
+    if (cfWrap) cfWrap.hidden = true;
+    grid.hidden = false;
     grid.innerHTML = filtered
       .map(
         (it, idx) => `
@@ -249,6 +318,73 @@ $('#btnClearSearch').addEventListener('click', () => {
   $('#searchInput').focus();
 });
 
+$('#btnViewGrid')?.addEventListener('click', () => setViewMode('grid'));
+$('#btnView3D')?.addEventListener('click', () => setViewMode('3d'));
+$('#cfPrev')?.addEventListener('click', () => {
+  if (cfIndex > 0) {
+    cfIndex -= 1;
+    renderCoverFlow();
+  }
+});
+$('#cfNext')?.addEventListener('click', () => {
+  if (cfIndex < filtered.length - 1) {
+    cfIndex += 1;
+    renderCoverFlow();
+  }
+});
+$('#cfOpenFull')?.addEventListener('click', () => openLightbox(cfIndex));
+$('#cfStage')?.addEventListener('click', (e) => {
+  const card = e.target.closest('[data-cf]');
+  if (!card) return;
+  const idx = Number(card.dataset.cf);
+  if (idx === cfIndex) openLightbox(idx);
+  else {
+    cfIndex = idx;
+    renderCoverFlow();
+  }
+});
+let cfWheelLock = 0;
+$('#cfStage')?.addEventListener(
+  'wheel',
+  (e) => {
+    if (viewMode !== '3d' || !filtered.length) return;
+    e.preventDefault();
+    const now = performance.now();
+    if (now - cfWheelLock < 140) return;
+    const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+    if (d > 10 && cfIndex < filtered.length - 1) {
+      cfIndex += 1;
+      cfWheelLock = now;
+      renderCoverFlow();
+    } else if (d < -10 && cfIndex > 0) {
+      cfIndex -= 1;
+      cfWheelLock = now;
+      renderCoverFlow();
+    }
+  },
+  { passive: false },
+);
+let cfTouchX = 0;
+$('#cfStage')?.addEventListener('touchstart', (e) => { cfTouchX = e.touches[0]?.clientX || 0; }, { passive: true });
+$('#cfStage')?.addEventListener(
+  'touchend',
+  (e) => {
+    const dx = (e.changedTouches[0]?.clientX || 0) - cfTouchX;
+    if (Math.abs(dx) < 36) return;
+    if (dx < 0 && cfIndex < filtered.length - 1) {
+      cfIndex += 1;
+      renderCoverFlow();
+    } else if (dx > 0 && cfIndex > 0) {
+      cfIndex -= 1;
+      renderCoverFlow();
+    }
+  },
+  { passive: true },
+);
+window.addEventListener('resize', () => {
+  if (viewMode === '3d') renderCoverFlow();
+});
+
 $('#btnSort').addEventListener('click', () => {
   sortAsc = !sortAsc;
   renderGrid();
@@ -297,10 +433,21 @@ $('#lightbox').addEventListener('click', (e) => {
 });
 
 window.addEventListener('keydown', (e) => {
-  if ($('#lightbox').hidden) return;
-  if (e.key === 'Escape') closeLightbox();
-  else if (e.key === 'ArrowLeft' && lbIndex > 0) openLightbox(lbIndex - 1);
-  else if (e.key === 'ArrowRight' && lbIndex < filtered.length - 1) openLightbox(lbIndex + 1);
+  if (!$('#lightbox').hidden) {
+    if (e.key === 'Escape') closeLightbox();
+    else if (e.key === 'ArrowLeft' && lbIndex > 0) openLightbox(lbIndex - 1);
+    else if (e.key === 'ArrowRight' && lbIndex < filtered.length - 1) openLightbox(lbIndex + 1);
+    return;
+  }
+  if (viewMode === '3d' && filtered.length && document.activeElement?.tagName !== 'INPUT') {
+    if (e.key === 'ArrowLeft' && cfIndex > 0) {
+      cfIndex -= 1;
+      renderCoverFlow();
+    } else if (e.key === 'ArrowRight' && cfIndex < filtered.length - 1) {
+      cfIndex += 1;
+      renderCoverFlow();
+    }
+  }
 });
 
 // ปัดซ้าย-ขวาเปลี่ยนภาพใน Lightbox บนมือถือ

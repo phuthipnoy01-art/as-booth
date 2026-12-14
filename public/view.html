@@ -46,16 +46,46 @@
         <!-- พร้อมดาวน์โหลด -->
         <div id="stateReady" class="w-full" hidden>
           <div class="mx-auto flex w-full flex-col items-center gap-3 md:flex-row md:items-center md:justify-center md:gap-8 lg:gap-10">
-            <!-- ภาพถ่ายในกรอบ 3D Holographic Trading Card -->
+            <!-- ภาพถ่ายในกรอบ 3D Holographic Trading Card (สองหน้า พลิกดูหลังการ์ดได้ 360°) -->
             <div class="holo-stage flex min-w-0 justify-center animate-pop-in">
-              <figure id="holoCard" class="photo-mount holo-card w-fit max-w-full">
-                <div class="holo-media">
-                  <img id="photo" class="view-photo block h-auto w-auto max-w-full rounded-[0.85rem] object-contain select-auto" alt="ภาพถ่ายของคุณ" />
-                  <div class="holo-foil" aria-hidden="true"></div>
-                  <div class="holo-sparkle" aria-hidden="true"></div>
-                  <div class="holo-glare" aria-hidden="true"></div>
-                </div>
-              </figure>
+              <div id="holoFlipper" class="holo-flipper w-fit max-w-full">
+                <figure id="holoCard" class="photo-mount holo-card w-fit max-w-full">
+                  <!-- ด้านหน้าการ์ด: ภาพถ่าย + โฮโลแกรม -->
+                  <div class="holo-media holo-front">
+                    <img id="photo" class="view-photo block h-auto w-auto max-w-full rounded-[0.85rem] object-contain select-auto" alt="ภาพถ่ายของคุณ" />
+                    <div class="holo-foil" aria-hidden="true"></div>
+                    <div class="holo-sparkle" aria-hidden="true"></div>
+                    <div class="holo-glare" aria-hidden="true"></div>
+                  </div>
+
+                  <!-- ด้านหลังการ์ดสะสมรุ่นลิมิเต็ด (ตรา อศ. + แรร์การ์ด + QR) -->
+                  <div class="holo-back" aria-hidden="true">
+                    <div class="holo-back-pattern"></div>
+                    <div class="holo-foil"></div>
+                    <div class="holo-glare"></div>
+                    <div class="relative z-10 flex h-full w-full flex-col items-center justify-between px-3 py-4 text-center text-white">
+                      <span class="rounded-full bg-white/15 px-2.5 py-0.5 text-[9px] font-extrabold tracking-[0.22em] text-white/95 ring-1 ring-white/25 backdrop-blur-sm">COLLECTOR CARD</span>
+
+                      <div class="flex flex-col items-center">
+                        <div class="grid h-14 w-14 place-items-center rounded-full bg-white/95 p-1 shadow-[0_10px_28px_rgba(0,0,0,0.28)] ring-2 ring-white/50 sm:h-16 sm:w-16">
+                          <img src="/images/school-crest.png" alt="ตราโรงเรียน อศ." class="h-full w-full object-contain" />
+                        </div>
+                        <div id="backRarityCode" class="mt-2.5 text-2xl font-extrabold leading-none tracking-wider text-white drop-shadow sm:text-3xl">SSR</div>
+                        <div id="backRarityTitle" class="mt-0.5 text-[9px] font-bold tracking-[0.2em] text-white/80">NEON AURORA</div>
+                        <div id="backAuraBadge" class="mt-2 rounded-full bg-black/25 px-2.5 py-0.5 text-[10px] font-bold text-amber-200 ring-1 ring-white/20">✦ ออร่าสายวิทย์</div>
+                      </div>
+
+                      <div class="flex w-full flex-col items-center">
+                        <div class="w-[min(64%,6.75rem)] rounded-xl bg-white p-1.5 shadow-lg ring-2 ring-white/30">
+                          <img id="backQrImg" class="block aspect-square w-full rounded-md" alt="QR หลังการ์ด" />
+                        </div>
+                        <div id="backEventLine" class="mt-2 max-w-full truncate text-[10px] font-bold text-white/95">AS-Booth</div>
+                        <div id="backSerialLine" class="text-[9px] font-medium tabular-nums tracking-wider text-white/70">NO. —</div>
+                      </div>
+                    </div>
+                  </div>
+                </figure>
+              </div>
             </div>
 
             <!-- ปุ่มควบคุมและคำแนะนำ -->
@@ -63,6 +93,7 @@
               <div class="md:card md:p-6">
                 <div class="mb-2.5 flex flex-wrap items-center justify-center gap-1.5 md:mb-3.5">
                   <button id="btnHoloToggle" type="button" class="holo-pill holo-pill-r" title="เอียงมือถือหรือขยับเมาส์บนรูปเพื่อดูเอฟเฟกต์การ์ด 3D โฮโลแกรม (แตะเพื่อเปิด/ปิด)"></button>
+                  <button id="btnHoloFlip" type="button" class="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-white text-violet-600 shadow-sm ring-1 ring-black/[0.08] transition hover:scale-110 hover:bg-violet-50" title="พลิกดูด้านหลังการ์ด 3D" aria-label="พลิกดูด้านหลังการ์ด 3D"><i data-icon="refresh" class="h-3.5 w-3.5"></i></button>
                   <button id="btnPackReplay" type="button" class="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-white text-rose-500 shadow-sm ring-1 ring-black/[0.08] transition hover:scale-110 hover:bg-rose-50" title="เปิดซองกาชาลุ้นการ์ดอีกครั้ง" aria-label="เปิดซองกาชาอีกครั้ง"><i data-icon="sparkles" class="h-3.5 w-3.5"></i></button>
                   <p id="caption" class="text-center text-xs font-medium text-ink-500 empty:hidden md:text-sm"></p>
                 </div>
