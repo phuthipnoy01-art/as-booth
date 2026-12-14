@@ -34,6 +34,17 @@ import {
 const S = () => getSettings();
 const uploader = new Uploader();
 
+// ถ้ากดซูมเข้าตู้มาจากหน้าแรก ให้เล่นเอฟเฟกต์เปิดฉากสตูดิโอนุ่ม ๆ ไร้รอยต่อ
+try {
+  if (sessionStorage.getItem('asbooth.fromPortal') === '1') {
+    sessionStorage.removeItem('asbooth.fromPortal');
+    const attract = document.getElementById('screen-attract');
+    if (attract) attract.classList.add('portal-arrive');
+  }
+} catch {
+  /* ignore */
+}
+
 const state = {
   screen: 'attract',
   templates: [],

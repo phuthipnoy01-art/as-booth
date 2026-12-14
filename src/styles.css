@@ -327,6 +327,80 @@
     animation: kiosk-lens-flash 1.5s ease-in-out infinite;
   }
 
+  /* ───── แอนิเมชันซูมเข้าสู่ตู้ Photo Booth (/ → /booth) ───── */
+  .booth-portal {
+    position: fixed;
+    inset: 0;
+    z-index: 300;
+    overflow: hidden;
+    pointer-events: auto;
+  }
+  .booth-portal-veil {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(48rem 34rem at 50% 45%, rgba(244, 114, 182, 0.16), transparent 68%),
+      radial-gradient(42rem 30rem at 50% 55%, rgba(139, 92, 246, 0.12), transparent 72%),
+      rgba(250, 250, 252, 0.94);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    opacity: 0;
+    transition: opacity 0.34s ease-out;
+  }
+  .booth-portal.is-stage1 .booth-portal-veil,
+  .booth-portal.is-stage2 .booth-portal-veil {
+    opacity: 1;
+  }
+  .booth-portal-rig {
+    position: fixed;
+    transform-origin: 39% 58%;
+    will-change: transform, filter, opacity;
+  }
+  .booth-portal-rig img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    filter: drop-shadow(0 24px 36px rgba(15, 23, 42, 0.18)) drop-shadow(0 6px 18px rgba(236, 72, 153, 0.2));
+  }
+  .booth-portal-doorglow {
+    position: absolute;
+    left: 39%;
+    top: 58%;
+    width: 28%;
+    height: 44%;
+    transform: translate(-50%, -50%) scale(0.75);
+    border-radius: 9999px;
+    background: radial-gradient(circle, rgba(255, 255, 255, 0.95) 0%, rgba(254, 205, 211, 0.55) 42%, rgba(221, 214, 254, 0.2) 68%, transparent 80%);
+    filter: blur(10px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.38s ease, transform 0.65s ease;
+  }
+  .booth-portal.is-stage1 .booth-portal-doorglow {
+    opacity: 0.72;
+    transform: translate(-50%, -50%) scale(1.02);
+  }
+  .booth-portal.is-stage2 .booth-portal-doorglow {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.85);
+  }
+  .booth-portal-bloom {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(circle at 50% 50%, #ffffff 0%, #fafafc 58%, #fdf2f8 100%);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.28s ease-in;
+  }
+  .booth-portal.is-bloom .booth-portal-bloom {
+    opacity: 1;
+  }
+  .portal-arrive {
+    animation: portal-arrive 0.52s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
   /* ───── 3D Holographic Trading Card (/view) ───── */
   .holo-stage {
     perspective: 1100px;
@@ -492,6 +566,7 @@
 @keyframes kiosk-float { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-5px); } }
 @keyframes kiosk-lens-glow { 0%, 100% { opacity: 0.16; transform: translate(-50%, -50%) scale(0.85); } 50% { opacity: 0.52; transform: translate(-50%, -50%) scale(1.05); } }
 @keyframes kiosk-lens-flash { 0%, 100% { opacity: 0.35; transform: translate(-50%, -50%) scale(0.95); } 35% { opacity: 1; transform: translate(-50%, -50%) scale(1.45); } 65% { opacity: 0.4; transform: translate(-50%, -50%) scale(1.02); } }
+@keyframes portal-arrive { 0% { opacity: 0; transform: scale(1.07); filter: brightness(1.08); } 100% { opacity: 1; transform: none; filter: none; } }
 
 .animate-pulse-ring { animation: pulse-ring 2.6s infinite; }
 .animate-float { animation: float-y 3.6s ease-in-out infinite; }

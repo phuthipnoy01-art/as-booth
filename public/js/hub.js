@@ -129,14 +129,98 @@ function renderShortcuts() {
   });
 }
 
+let portalBusy = false;
+
+function cleanupBoothPortal() {
+  portalBusy = false;
+  document.getElementById('boothPortal')?.remove();
+  const rig = $('#boothKioskRig');
+  if (rig) rig.style.opacity = '';
+}
+
+function launchBoothPortal(href) {
+  const img = $('#boothMenuCard img');
+  const rig = $('#boothKioskRig');
+  if (
+    portalBusy ||
+    !img ||
+    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  ) {
+    location.href = href;
+    return;
+  }
+  portalBusy = true;
+
+  const rect = img.getBoundingClientRect();
+  // จุดกึ่งกลางช่องประตูม่านเปิดของตู้ Photo Booth (39% แนวนอน, 58% แนวตั้ง)
+  const archX = rect.left + rect.width * 0.39;
+  const archY = rect.top + rect.height * 0.58;
+  const dx = window.innerWidth / 2 - archX;
+  const dy = window.innerHeight / 2 - archY;
+
+  const portal = document.createElement('div');
+  portal.id = 'boothPortal';
+  portal.className = 'booth-portal';
+  portal.innerHTML = `
+    <div class="booth-portal-veil"></div>
+    <div class="booth-portal-rig" style="left:${rect.left}px;top:${rect.top}px;width:${rect.width}px;height:${rect.height}px;transform:translate3d(0,0,0) scale(1)">
+      <div class="booth-portal-doorglow"></div>
+      <img src="${esc(img.currentSrc || img.src)}" alt="" />
+      <span class="booth-kiosk-flash" style="animation:kiosk-lens-flash 0.55s ease-out 1"></span>
+    </div>
+    <div class="booth-portal-bloom"></div>`;
+  document.body.appendChild(portal);
+
+  if (rig) rig.style.opacity = '0';
+  const cloneRig = portal.querySelector('.booth-portal-rig');
+
+  try {
+    sessionStorage.setItem('asbooth.fromPortal', '1');
+  } catch {
+    /* ignore */
+  }
+
+  // จังหวะที่ 1 (0 → 330ms): ดึงตู้ลอยเข้ากลางจออย่างนุ่มนวลพร้อมแสงเรืองในช่องม่าน
+  requestAnimationFrame(() => {
+    portal.classList.add('is-stage1');
+    cloneRig.style.transition = 'transform 0.36s cubic-bezier(0.22, 1, 0.36, 1)';
+    cloneRig.style.transform = `translate3d(${(dx * 0.88).toFixed(1)}px, ${(dy * 0.88).toFixed(1)}px, 0) scale(1.55)`;
+  });
+
+  // จังหวะที่ 2 (340 → 940ms): ซูมพุ่งนุ่ม ๆ ทะลุซุ้มผ้าม่านเข้าไปด้านในตู้ Photo Booth
+  setTimeout(() => {
+    portal.classList.add('is-stage2');
+    cloneRig.style.transition = 'transform 0.62s cubic-bezier(0.55, 0.05, 0.82, 0.42), opacity 0.25s ease-in 0.4s';
+    cloneRig.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(10.5)`;
+  }, 340);
+
+  // จังหวะที่ 3 (740 → 970ms): แสงสตูดิโอสว่างคลุมเต็มจอแล้วพาเข้าหน้า /booth ไร้รอยต่อ
+  setTimeout(() => {
+    portal.classList.add('is-bloom');
+  }, 730);
+
+  setTimeout(() => {
+    location.href = href;
+  }, 980);
+}
+
 function initBoothModel3D() {
   const card = $('#boothMenuCard');
   const rig = $('#boothKioskRig');
   const shadow = $('#boothKioskShadow');
-  if (!card || !rig || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  if (!card || !rig) return;
+
+  card.addEventListener('click', (e) => {
+    // รองรับ Ctrl/Cmd/Shift-click หรือคลิกกลางเพื่อเปิดแท็บใหม่ตามปกติ
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    launchBoothPortal(card.getAttribute('href') || '/booth');
+  });
+
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
 
   card.addEventListener('pointermove', (e) => {
-    if (e.pointerType === 'touch') return;
+    if (e.pointerType === 'touch' || portalBusy) return;
     const r = card.getBoundingClientRect();
     if (!r.width || !r.height) return;
     const nx = ((e.clientX - r.left) / r.width) * 2 - 1;
@@ -159,6 +243,7 @@ function initBoothModel3D() {
   });
 }
 
+window.addEventListener('pageshow', cleanupBoothPortal);
 applyBranding();
 initBoothModel3D();
 tickClock();
