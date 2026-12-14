@@ -801,7 +801,7 @@ function renderEditor(box) {
         <div class="flex flex-wrap items-center justify-between gap-3">
           <label class="flex items-center gap-2.5 text-sm font-medium text-ink-700">
             <input type="checkbox" class="switch" data-cloud ${ed.saveToCloud !== false ? 'checked' : ''} />
-            เก็บขึ้นโฮส Cloudflare R2 (ใช้ได้ทุกเครื่อง · ไม่ลบใน 7 วัน)
+            เก็บขึ้นโฮส Cloudflare R2 (ใช้ได้เหมือนกันทุกเครื่อง)
           </label>
           <button class="btn btn-primary btn-md rounded-full" data-save>${icon('cloud', 'w-5 h-5')} บันทึกกรอบรูป</button>
         </div>
@@ -1802,7 +1802,7 @@ async function showGalleryQrModal() {
 
     c.fillStyle = '#8f72a1';
     c.font = '400 26px Prompt, Tahoma, sans-serif';
-    c.fillText('ภาพจะเก็บบนระบบอัตโนมัติ 7 วัน', 600, 1360);
+    c.fillText('สแกนดูและบันทึกภาพได้ทุกเมื่อ', 600, 1360);
 
     poster.toBlob((blob) => {
       if (blob) downloadBlob(blob, `AS-Booth-Gallery-QR.png`);
