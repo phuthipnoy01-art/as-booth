@@ -2,17 +2,18 @@
 //  จอประชาสัมพันธ์ (/display) — Live Gallery 16:9
 //
 //  Query (ไม่บังคับ):
-//    ?mode=slideshow|grid   โหมดแสดงผล
-//    ?interval=6            วินาทีต่อภาพ (สไลด์โชว์)
-//    ?poll=15               วินาทีต่อการดึงข้อมูลใหม่
-//    ?rows=2                จำนวนแถวของ Grid Wall (2–4)
-//    ?title=ชื่องาน          บังคับชื่องานบนจอนี้
-//    ?base=https://...      โดเมนสาธารณะสำหรับ QR Code
-//    ?reload=360            รีโหลดหน้าเองทุก N นาที (0 = ปิด)
+//    ?mode=slideshow|grid|mosaic  โหมดแสดงผล
+//    ?interval=6                  วินาทีต่อภาพ (สไลด์โชว์ / โมเสก)
+//    ?poll=15                     วินาทีต่อการดึงข้อมูลใหม่
+//    ?rows=2                      จำนวนแถวของ Grid Wall (2–4)
+//    ?title=ชื่องาน                บังคับชื่องานบนจอนี้
+//    ?base=https://...            โดเมนสาธารณะสำหรับ QR Code
+//    ?reload=360                  รีโหลดหน้าเองทุก N นาที (0 = ปิด)
 // ─────────────────────────────────────────────────────────────
 import QRCode from './vendor/qrcode.mjs';
 import * as audio from './audio.js';
 import { hydrateIcons, icon } from './icons.js';
+import { MosaicWall, exportMosaicPoster } from './mosaic.js';
 import { $, $$, clamp, esc, fmtTime, keepScreenAwake, publicUrl, registerServiceWorker } from './util.js';
 
 hydrateIcons();
@@ -23,16 +24,20 @@ const INTERVAL_MS = clamp(Number(q.get('interval')) || 6, 3, 120) * 1000;
 const SPOTLIGHT_MS = 10_000;
 const GRID_ROWS = clamp(Number(q.get('rows')) || 2, 2, 4);
 const RECENT_COUNT = 8;
-const FETCH_LIMIT = 60;
+const FETCH_LIMIT = 180;
 const BASE_URL = q.get('base') || '';
 const RELOAD_MIN = q.has('reload') ? Number(q.get('reload')) : 360;
 const AUTO_DRAW = q.get('draw') === '1';
 
+const normalizeMode = (m) => (m === 'grid' || m === 'mosaic' ? m : 'slideshow');
+
 const state = {
-  mode: q.get('mode') || localStorage.getItem('asbooth.display.mode') || 'slideshow',
+  mode: normalizeMode(q.get('mode') || localStorage.getItem('asbooth.display.mode')),
   items: [],
   total: 0,
   shownTotal: 0,
+  eventName: 'AS-Booth Live Gallery',
+  brandName: 'AS-Booth',
   known: new Set(),
   freshIds: new Set(),
   firstLoad: true,
@@ -49,8 +54,10 @@ const state = {
   luckyTimers: [],
   luckyWonIds: new Set(),
   galleryQrReady: false,
+  exportingMosaic: false,
 };
 const qrCache = new Map();
+const mosaicWall = new MosaicWall($('#mosaicCanvas'));
 
 // ───── Utilities ─────
 function preload(url) {
@@ -105,6 +112,8 @@ function renderLive() {
 function applyConfig(cfg = {}) {
   const title = q.get('title') || cfg.eventName || 'AS-Booth Live Gallery';
   const brand = cfg.brandName || 'AS-Booth';
+  state.eventName = title;
+  state.brandName = brand;
   $('#eventName').textContent = title;
   $('#subLine').textContent = [brand, cfg.subtitle].filter(Boolean).join(' · ');
   $('#welcomeTitle').textContent = title;
@@ -307,12 +316,26 @@ async function startLuckyDraw() {
 }
 
 // ───── Views ─────
+function syncModeButtons() {
+  $$('#controls [data-mode]').forEach((btn) => {
+    const active = btn.dataset.mode === state.mode;
+    btn.classList.toggle('btn-dark', active);
+    btn.classList.toggle('btn-secondary', !active);
+  });
+  const expBtn = $('#btnMosaicExport');
+  if (expBtn) expBtn.hidden = state.items.length === 0 || state.mode !== 'mosaic';
+}
+
 function updateViews() {
   const empty = state.items.length === 0;
   $('#viewWelcome').hidden = !empty;
   $('#viewSlideshow').hidden = empty || state.mode !== 'slideshow';
   $('#viewGrid').hidden = empty || state.mode !== 'grid';
+  $('#viewMosaic').hidden = empty || state.mode !== 'mosaic';
   if (empty) $('#gridSpot').hidden = true;
+  if (!empty && state.mode === 'mosaic') mosaicWall.start();
+  else mosaicWall.stop();
+  syncModeButtons();
 }
 
 function renderRecent() {
@@ -431,6 +454,57 @@ async function showGridSpot(item) {
   $('#gridSpot').hidden = false;
 }
 
+// ───── Live Photo Mosaic (ตราโรงเรียน อศ.) ─────
+function mosaicTargetPx() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+  return Math.round(Math.min(window.innerHeight * 0.73, window.innerWidth * 0.53) * dpr);
+}
+
+async function showMosaicItem(item, fresh = false) {
+  state.current = item;
+
+  const countLine = $('#mosaicCountLine');
+  if (countLine) {
+    const n = (state.total || state.items.length).toLocaleString('th-TH');
+    countLine.textContent = `ตราโรงเรียนอนุสรณ์ศุภมาศ · รวมพลังภาพถ่ายแล้ว ${n} ภาพ`;
+  }
+
+  const badge = $('#mosaicSpotBadge');
+  if (badge) {
+    badge.className = fresh
+      ? 'inline-flex items-center gap-[0.55vw] rounded-full bg-brand px-[1.2vw] py-[0.65vh] text-[1.85vh] font-extrabold text-white shadow-[0_1vh_2.5vh_-0.5vh_rgba(244,63,94,0.45)] animate-pop-in'
+      : 'inline-flex items-center gap-[0.55vw] rounded-full bg-ink-900 px-[1.1vw] py-[0.6vh] text-[1.75vh] font-bold text-white shadow-sm';
+    badge.innerHTML = fresh
+      ? `${icon('sparkles', 'h-[1.9vh] w-[1.9vh] text-white')} ภาพใหม่ล่าสุด! เข้ารวมตรา อศ. แล้ว`
+      : `${icon('sparkles', 'h-[1.8vh] w-[1.8vh] text-rose-300')} กำลังซูมภาพจากโมเสก`;
+  }
+
+  const img = $('#mosaicSpotImg');
+  if (img) {
+    img.src = item.url;
+    img.classList.remove('animate-pop-in');
+    void img.offsetWidth;
+    img.classList.add('animate-pop-in');
+  }
+  const nameEl = $('#mosaicSpotName');
+  if (nameEl) nameEl.textContent = item.nickname || `ผู้ร่วมสนุก #${item.seq}`;
+  const subEl = $('#mosaicSpotSub');
+  if (subEl) subEl.textContent = `#${item.seq} · ${fmtTime(item.createdAt)}`;
+
+  const qrPromise = qrFor(item).then((src) => {
+    const qrEl = $('#mosaicSpotQr');
+    const cardEl = $('#mosaicSpotCard');
+    if (qrEl) qrEl.src = src;
+    if (cardEl) cardEl.hidden = false;
+  });
+
+  mosaicWall.focusItem(item, { fresh });
+  const mosaicPromise = mosaicWall.update(state.items, mosaicTargetPx()).then(() => {
+    mosaicWall.focusItem(item, { fresh });
+  });
+  await Promise.all([qrPromise, mosaicPromise]);
+}
+
 // ───── Main loop ─────
 function schedule(ms) {
   clearTimeout(state.timer);
@@ -445,6 +519,11 @@ async function advance() {
     return schedule(INTERVAL_MS);
   }
 
+  // โหมด Mosaic: เริ่มวาดตราโรงเรียนทันทีไม่ต้องรอโหลดภาพเต็มของ Spotlight
+  if (state.mode === 'mosaic') {
+    mosaicWall.update(state.items, mosaicTargetPx()).catch(() => {});
+  }
+
   // 1) มีภาพใหม่ → Spotlight 10 วินาที
   while (state.spotQueue.length) {
     const item = state.spotQueue.shift();
@@ -457,6 +536,9 @@ async function advance() {
     state.spotlight = true;
     if (state.mode === 'grid') {
       await showGridSpot(item);
+    } else if (state.mode === 'mosaic') {
+      await showMosaicItem(item, true);
+      state.index = state.items.findIndex((x) => x.id === item.id);
     } else {
       await showSlide(item, true);
       state.index = state.items.findIndex((x) => x.id === item.id);
@@ -479,7 +561,8 @@ async function advance() {
     const item = state.items[state.index];
     try {
       await preload(item.url);
-      await showSlide(item, false);
+      if (state.mode === 'mosaic') await showMosaicItem(item, false);
+      else await showSlide(item, false);
       preloadNext();
       return schedule(INTERVAL_MS);
     } catch {
@@ -528,6 +611,8 @@ async function poll() {
       advance();
     } else if (state.mode === 'grid' && !state.spotlight) {
       renderGrid();
+    } else if (state.mode === 'mosaic' && !state.spotlight && state.items.length) {
+      mosaicWall.update(state.items, mosaicTargetPx()).catch(() => {});
     }
     const wasFirst = state.firstLoad;
     state.firstLoad = false;
@@ -543,27 +628,61 @@ async function poll() {
 }
 
 // ───── Mode switching & controls ─────
-function setMode(mode) {
-  state.mode = mode === 'grid' ? 'grid' : 'slideshow';
-  localStorage.setItem('asbooth.display.mode', state.mode);
+function showHint(text, ms = 1800) {
   const hint = $('#modeHint');
-  hint.textContent = state.mode === 'grid' ? 'โหมด Grid Wall' : 'โหมด Slideshow';
+  hint.textContent = text;
   hint.hidden = false;
   clearTimeout(hint._t);
   hint._t = setTimeout(() => {
     hint.hidden = true;
-  }, 1800);
+  }, ms);
+}
+
+function setMode(mode) {
+  state.mode = normalizeMode(mode);
+  localStorage.setItem('asbooth.display.mode', state.mode);
+  const label = state.mode === 'mosaic' ? 'โหมด Photo Mosaic ตรา อศ.' : state.mode === 'grid' ? 'โหมด Grid Wall' : 'โหมด Slideshow';
+  showHint(label);
   $('#gridSpot').hidden = true;
   state.spotlight = false;
   advance();
 }
 
-$('#modeToggle').addEventListener('click', () => setMode(state.mode === 'grid' ? 'slideshow' : 'grid'));
+async function handleMosaicExport() {
+  if (state.exportingMosaic || !state.items.length) return;
+  state.exportingMosaic = true;
+  const btn = $('#btnMosaicExport');
+  const prev = btn?.innerHTML;
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = `<span class="h-4 w-4 rounded-full border-2 border-violet-400/40 border-t-violet-600 animate-spin-slow"></span> กำลังสร้างโปสเตอร์ HD…`;
+  }
+  showHint('กำลังสร้างโปสเตอร์โมเสกความละเอียดสูง…', 5000);
+  try {
+    await exportMosaicPoster(state.items, { eventName: state.eventName, brandName: state.brandName });
+    showHint('บันทึกโปสเตอร์โมเสก HD แล้ว ✓', 2800);
+  } catch (err) {
+    showHint(`สร้างโปสเตอร์ไม่สำเร็จ: ${err.message}`, 3500);
+  } finally {
+    state.exportingMosaic = false;
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = prev;
+    }
+  }
+}
+
+const MODE_ORDER = ['slideshow', 'grid', 'mosaic'];
+$('#modeToggle').addEventListener('click', () => {
+  const next = MODE_ORDER[(MODE_ORDER.indexOf(state.mode) + 1) % MODE_ORDER.length];
+  setMode(next);
+});
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && state.luckyActive) return closeLuckyDraw();
   if (e.key === 'l' || e.key === 'L') return startLuckyDraw();
   if (e.key === 'g' || e.key === 'G') setMode('grid');
   if (e.key === 's' || e.key === 'S') setMode('slideshow');
+  if (e.key === 'm' || e.key === 'M') setMode('mosaic');
   if (e.key === 'ArrowRight' || e.key === ' ') advance();
   if (e.key === 'f' || e.key === 'F') toggleFullscreen();
   if (e.key === 'h' || e.key === 'H') location.href = '/';
@@ -571,6 +690,7 @@ window.addEventListener('keydown', (e) => {
 document.addEventListener('dblclick', toggleFullscreen);
 window.addEventListener('resize', () => {
   if (state.mode === 'grid' && !state.spotlight && state.items.length) renderGrid();
+  if (state.mode === 'mosaic' && state.items.length) mosaicWall.update(state.items, mosaicTargetPx()).catch(() => {});
 });
 
 function toggleFullscreen() {
@@ -592,6 +712,7 @@ window.addEventListener('pointerdown', pokeUi);
 $('#controls').addEventListener('click', (e) => {
   const m = e.target.closest('[data-mode]');
   if (m) setMode(m.dataset.mode);
+  if (e.target.closest('[data-mosaic-export]')) handleMosaicExport();
   if (e.target.closest('[data-lucky]')) startLuckyDraw();
   if (e.target.closest('[data-fullscreen]')) toggleFullscreen();
 });

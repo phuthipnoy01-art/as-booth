@@ -24,6 +24,213 @@ let fileMime = 'image/jpeg';
 let printCopies = getSettings().print.copies === 2 ? 2 : 1;
 let printing = false;
 
+// ───── 3D Holographic Trading Card & Collector Rarity System ─────
+const RARITY_TIERS = [
+  { id: 'ur', code: 'UR', title: 'COSMIC PRISM', cardCls: 'holo-ur', pillCls: 'holo-pill-ur', cut: 8 },
+  { id: 'ssr', code: 'SSR', title: 'NEON AURORA', cardCls: 'holo-ssr', pillCls: 'holo-pill-ssr', cut: 25 },
+  { id: 'sr', code: 'SR', title: 'CRYSTAL HOLO', cardCls: 'holo-sr', pillCls: 'holo-pill-sr', cut: 50 },
+  { id: 'r', code: 'R', title: 'SILVER FOIL', cardCls: 'holo-r', pillCls: 'holo-pill-r', cut: 100 },
+];
+
+const AURA_TAGS = [
+  'พลังควอนตัม',
+  'สายวิทย์ตัวจริง',
+  'ออร่าอัจฉริยะ',
+  'ดาวเด่นเปิดบ้าน',
+  'นักประดิษฐ์แห่งอนาคต',
+  'คลื่นแสงซุปเปอร์โนวา',
+  'ไอคิวทะลุจอ',
+  'พลังงานบริสุทธิ์',
+];
+
+function hashPhotoId(str) {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return h;
+}
+
+function getCardRarity(photoId) {
+  const h = hashPhotoId(String(photoId || 'as-booth'));
+  const roll = h % 100;
+  const tier = RARITY_TIERS.find((t) => roll < t.cut) || RARITY_TIERS[RARITY_TIERS.length - 1];
+  const aura = AURA_TAGS[(h >>> 8) % AURA_TAGS.length];
+  return { ...tier, aura };
+}
+
+const holo = {
+  enabled: true,
+  rarity: null,
+  gyroListening: false,
+  needsGyroPerm: isIOS && typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function',
+  baseBeta: null,
+  baseGamma: null,
+  targetRx: 0,
+  targetRy: 0,
+  targetMx: 50,
+  targetMy: 50,
+  targetOp: 0,
+  curRx: 0,
+  curRy: 0,
+  curMx: 50,
+  curMy: 50,
+  curOp: 0,
+  raf: 0,
+  introUntil: 0,
+};
+
+function syncHoloPill() {
+  const card = $('#holoCard');
+  const pill = $('#btnHoloToggle');
+  if (!card || !pill || !holo.rarity) return;
+  card.classList.remove('holo-r', 'holo-sr', 'holo-ssr', 'holo-ur', 'holo-off');
+  card.classList.add(holo.rarity.cardCls);
+  if (!holo.enabled) card.classList.add('holo-off');
+
+  if (!holo.enabled) {
+    pill.className = 'holo-pill holo-pill-off';
+    pill.innerHTML = `${icon('sparkles', 'h-3.5 w-3.5')} <span>เปิดโฮโลแกรม 3D</span>`;
+    return;
+  }
+  pill.className = `holo-pill ${holo.rarity.pillCls}`;
+  const gyroHint = holo.needsGyroPerm && !holo.gyroListening ? ' · แตะเปิดเอียง' : '';
+  pill.innerHTML = `${icon('sparkles', 'h-3.5 w-3.5')} <span>${holo.rarity.code} · ${holo.rarity.aura}${gyroHint}</span>`;
+  pill.title = `ระดับการ์ด ${holo.rarity.code} (${holo.rarity.title}) — เอียงมือถือหรือเลื่อนเมาส์บนภาพเพื่อดูแสง 3D (แตะเพื่อเปิด/ปิด)`;
+}
+
+function setHoloTarget(nx, ny, op = 1) {
+  const cx = Math.max(-1, Math.min(1, nx));
+  const cy = Math.max(-1, Math.min(1, ny));
+  holo.targetRy = cx * 13;
+  holo.targetRx = -cy * 11;
+  holo.targetMx = 50 + cx * 42;
+  holo.targetMy = 50 + cy * 42;
+  holo.targetOp = Math.max(0, Math.min(1, op));
+}
+
+function resetHoloTarget() {
+  holo.targetRx = 0;
+  holo.targetRy = 0;
+  holo.targetMx = 50;
+  holo.targetMy = 50;
+  holo.targetOp = 0;
+}
+
+function attachGyroscope() {
+  if (holo.gyroListening || typeof window === 'undefined' || !('DeviceOrientationEvent' in window)) return;
+  holo.gyroListening = true;
+  window.addEventListener(
+    'deviceorientation',
+    (e) => {
+      if (!holo.enabled || e.gamma == null || e.beta == null) return;
+      if (holo.baseBeta === null) {
+        holo.baseBeta = e.beta;
+        holo.baseGamma = e.gamma;
+      }
+      // ปรับฐานอ้างอิงตามท่าถือมือถือนุ่ม ๆ เพื่อให้เอียงได้สบายทุกองศา
+      holo.baseBeta += (e.beta - holo.baseBeta) * 0.015;
+      holo.baseGamma += (e.gamma - holo.baseGamma) * 0.015;
+      const dx = Math.max(-1, Math.min(1, (e.gamma - holo.baseGamma) / 22));
+      const dy = Math.max(-1, Math.min(1, (e.beta - holo.baseBeta) / 22));
+      const mag = Math.hypot(dx, dy);
+      if (mag > 0.08) {
+        holo.introUntil = 0;
+        setHoloTarget(dx, dy, Math.min(1, 0.25 + mag * 0.95));
+      } else if (performance.now() > holo.introUntil) {
+        resetHoloTarget();
+      }
+    },
+    { passive: true },
+  );
+  syncHoloPill();
+}
+
+async function requestGyroIfNeeded() {
+  if (!holo.needsGyroPerm || holo.gyroListening) return false;
+  try {
+    const res = await DeviceOrientationEvent.requestPermission();
+    if (res === 'granted') {
+      attachGyroscope();
+      toast('เปิดโหมดเอียงมือถือ 3D โฮโลแกรมแล้ว ✨ ลองเอียงเครื่องดูสิ!', 'success', 3000);
+      return true;
+    }
+  } catch {
+    /* ignore */
+  }
+  return false;
+}
+
+function initHoloCard(photoId) {
+  const card = $('#holoCard');
+  if (!card) return;
+  holo.rarity = getCardRarity(photoId);
+  syncHoloPill();
+
+  const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  if (!reduceMotion) {
+    // ประกายต้อนรับเบา ๆ 2.4 วินาทีแรก เพื่อให้รู้ทันทีว่าการ์ดเอียง 3D ได้
+    holo.introUntil = performance.now() + 2400;
+  }
+
+  // Android / อุปกรณ์ที่ไม่ต้องขอ permission ใช้ gyroscope ได้ทันที
+  if (!holo.needsGyroPerm) attachGyroscope();
+
+  if (!holo.bound) {
+    holo.bound = true;
+    const handleMove = (clientX, clientY) => {
+      if (!holo.enabled) return;
+      const rect = card.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      holo.introUntil = 0;
+      const nx = ((clientX - rect.left) / rect.width) * 2 - 1;
+      const ny = ((clientY - rect.top) / rect.height) * 2 - 1;
+      setHoloTarget(nx, ny, 1);
+    };
+
+    card.addEventListener('pointermove', (e) => handleMove(e.clientX, e.clientY));
+    card.addEventListener('pointerleave', () => {
+      if (performance.now() > holo.introUntil) resetHoloTarget();
+    });
+    card.addEventListener('pointerup', () => {
+      if (holo.needsGyroPerm && !holo.gyroListening) requestGyroIfNeeded();
+    });
+  }
+
+  if (holo.raf) cancelAnimationFrame(holo.raf);
+  const tick = (now) => {
+    if (holo.enabled && now < holo.introUntil) {
+      const p = 1 - (holo.introUntil - now) / 2400; // 0..1
+      const env = Math.sin(p * Math.PI);
+      const sweep = Math.sin(p * Math.PI * 2);
+      setHoloTarget(sweep * 0.72, Math.cos(p * Math.PI * 2) * 0.35, env * 0.92);
+    } else if (holo.introUntil && now >= holo.introUntil) {
+      holo.introUntil = 0;
+      resetHoloTarget();
+    }
+
+    const ease = 0.14;
+    holo.curRx += (holo.targetRx - holo.curRx) * ease;
+    holo.curRy += (holo.targetRy - holo.curRy) * ease;
+    holo.curMx += (holo.targetMx - holo.curMx) * ease;
+    holo.curMy += (holo.targetMy - holo.curMy) * ease;
+    holo.curOp += (holo.targetOp - holo.curOp) * ease;
+
+    if (holo.enabled) {
+      card.style.setProperty('--rx', `${holo.curRx.toFixed(2)}deg`);
+      card.style.setProperty('--ry', `${holo.curRy.toFixed(2)}deg`);
+      card.style.setProperty('--mx', `${holo.curMx.toFixed(1)}%`);
+      card.style.setProperty('--my', `${holo.curMy.toFixed(1)}%`);
+      card.style.setProperty('--bg-x', `${(50 + (holo.curMx - 50) * 1.4).toFixed(1)}%`);
+      card.style.setProperty('--bg-y', `${(50 + (holo.curMy - 50) * 1.4).toFixed(1)}%`);
+      card.style.setProperty('--op', holo.curOp.toFixed(3));
+    }
+    holo.raf = requestAnimationFrame(tick);
+  };
+  holo.raf = requestAnimationFrame(tick);
+}
+
 function show(which) {
   ['stateLoading', 'stateNotFound', 'stateReady'].forEach((s) => {
     $(`#${s}`).hidden = s !== which;
@@ -90,6 +297,7 @@ function ready(meta) {
     const hint = $('#printStripHint');
     if (hint) hint.hidden = !isStrip;
     show('stateReady');
+    initHoloCard(id);
   };
   img.onerror = () => setTimeout(check, 3000);
   img.src = url;
@@ -208,6 +416,20 @@ function closeQrModal() {
 $('#btnSave').addEventListener('click', () => (isIOS ? share() : download()));
 $('#btnShare').addEventListener('click', share);
 $('#btnPrint').addEventListener('click', doPrint);
+$('#btnHoloToggle')?.addEventListener('click', async () => {
+  if (holo.enabled && holo.needsGyroPerm && !holo.gyroListening) {
+    const granted = await requestGyroIfNeeded();
+    if (granted) return;
+  }
+  holo.enabled = !holo.enabled;
+  if (holo.enabled) {
+    holo.introUntil = performance.now() + 1800;
+    toast(`เปิดการ์ด 3D โฮโลแกรม (${holo.rarity?.code || 'HOLO'}) ✨`, 'success', 2000);
+  } else {
+    resetHoloTarget();
+  }
+  syncHoloPill();
+});
 $('#btnQrBox')?.addEventListener('click', openQrModal);
 $('#btnQrMobile')?.addEventListener('click', openQrModal);
 $('#btnQrClose')?.addEventListener('click', closeQrModal);

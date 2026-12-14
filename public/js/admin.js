@@ -10,6 +10,7 @@ import { composeSheet, makePlaceholder, makePrintCanvas, renderTemplatePreview, 
 import * as audio from './audio.js';
 import * as camera from './camera.js';
 import { imageBoxMm, printImage, printTestBorder } from './print.js';
+import { exportMosaicPoster } from './mosaic.js';
 import { buildZipBlob, safeZipName } from './zip.js';
 import { icon } from './icons.js';
 import { $, $$, confirmDialog, downloadBlob, esc, fileStamp, fmtBytes, fmtTime, loadImage, publicUrl, randomString, toast } from './util.js';
@@ -1507,6 +1508,7 @@ function tabGallery(m) {
         <button class="btn btn-secondary btn-sm" data-gallery-qr>${icon('qr', 'w-4 h-4 text-rose-500')} QR แกลเลอรีงาน</button>
         <a href="/display" target="_blank" rel="noopener" class="btn btn-dark btn-sm">${icon('monitor', 'w-4 h-4')} เปิด /display</a>
         <a href="/display?mode=grid" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">${icon('grid', 'w-4 h-4')} Grid Wall</a>
+        <a href="/display?mode=mosaic" target="_blank" rel="noopener" class="btn btn-soft btn-sm">${icon('sparkles', 'w-4 h-4')} Mosaic อศ.</a>
       </div>
     </div>
     <div data-display-cfg class="mb-4 rounded-2xl bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)] ring-1 ring-black/[0.06]"></div>
@@ -2353,6 +2355,7 @@ function renderAnalyticsBody(m, body, data, reload) {
           <p class="text-xs text-ink-500">จำนวนผู้ร่วมถ่ายภาพแยกตามช่วงเวลาในงาน</p>
         </div>
         <div class="flex flex-wrap gap-2">
+          <button type="button" class="btn btn-soft btn-sm rounded-full" data-an-mosaic ${items.length ? '' : 'disabled'}>${icon('sparkles', 'w-4 h-4')} โปสเตอร์โมเสก อศ. (HD)</button>
           <button type="button" class="btn btn-secondary btn-sm rounded-full" data-copy-report>${icon('save', 'w-4 h-4')} คัดลอกสรุปรายงาน</button>
           <button type="button" class="btn btn-dark btn-sm rounded-full" data-an-zip ${items.length ? '' : 'disabled'}>${icon('archive', 'w-4 h-4')} โหลด ZIP ทั้งงาน (${items.length})</button>
         </div>
@@ -2461,6 +2464,27 @@ function renderAnalyticsBody(m, body, data, reload) {
       } catch (err) {
         toast(`ลบไม่สำเร็จ: ${err.message}`, 'error', 4000);
       }
+    }
+  });
+
+  // ส่งออกโปสเตอร์ Photo Mosaic ตราโรงเรียน (HD 2400×2760 px)
+  body.querySelector('[data-an-mosaic]')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    if (btn.disabled) return;
+    const prev = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = `<span class="h-4 w-4 rounded-full border-2 border-rose-300 border-t-rose-600 animate-spin-slow"></span> กำลังสร้างโปสเตอร์ HD…`;
+    try {
+      await exportMosaicPoster(items, {
+        eventName: activeEvent?.name || cfg.eventName || S().eventName,
+        brandName: cfg.brandName || S().brandName,
+      });
+      toast('บันทึกโปสเตอร์ Photo Mosaic ตรา อศ. (HD) แล้ว ✓', 'success', 3500);
+    } catch (err) {
+      toast(`สร้างโปสเตอร์ไม่สำเร็จ: ${err.message}`, 'error', 4000);
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = prev;
     }
   });
 

@@ -46,17 +46,25 @@
         <!-- พร้อมดาวน์โหลด -->
         <div id="stateReady" class="w-full" hidden>
           <div class="mx-auto flex w-full flex-col items-center gap-3 md:flex-row md:items-center md:justify-center md:gap-8 lg:gap-10">
-            <!-- ภาพถ่ายในกรอบ Gallery Mat สีขาวคลีน -->
-            <div class="flex min-w-0 justify-center">
-              <figure class="photo-mount w-fit max-w-full animate-pop-in">
-                <img id="photo" class="view-photo block h-auto w-auto max-w-full rounded-[0.85rem] object-contain select-auto" alt="ภาพถ่ายของคุณ" />
+            <!-- ภาพถ่ายในกรอบ 3D Holographic Trading Card -->
+            <div class="holo-stage flex min-w-0 justify-center animate-pop-in">
+              <figure id="holoCard" class="photo-mount holo-card w-fit max-w-full">
+                <div class="holo-media">
+                  <img id="photo" class="view-photo block h-auto w-auto max-w-full rounded-[0.85rem] object-contain select-auto" alt="ภาพถ่ายของคุณ" />
+                  <div class="holo-foil" aria-hidden="true"></div>
+                  <div class="holo-sparkle" aria-hidden="true"></div>
+                  <div class="holo-glare" aria-hidden="true"></div>
+                </div>
               </figure>
             </div>
 
             <!-- ปุ่มควบคุมและคำแนะนำ -->
             <div class="flex w-full max-w-sm shrink-0 flex-col md:w-[19.5rem] lg:w-[22rem]">
               <div class="md:card md:p-6">
-                <p id="caption" class="mb-2.5 text-center text-sm font-medium text-ink-500 empty:hidden md:mb-4 md:text-base"></p>
+                <div class="mb-2.5 flex flex-wrap items-center justify-center gap-2 md:mb-3.5">
+                  <button id="btnHoloToggle" type="button" class="holo-pill holo-pill-r" title="เอียงมือถือหรือขยับเมาส์บนรูปเพื่อดูเอฟเฟกต์การ์ด 3D โฮโลแกรม (แตะเพื่อเปิด/ปิด)"></button>
+                  <p id="caption" class="text-center text-xs font-medium text-ink-500 empty:hidden md:text-sm"></p>
+                </div>
 
                 <button id="btnSave" class="btn btn-primary btn-shimmer-soft h-14 w-full rounded-full text-lg sm:text-xl"><i data-icon="download" class="h-5 w-5"></i> บันทึกรูปภาพ</button>
                 <div class="mt-2.5 flex gap-2 md:mt-3">
