@@ -20,7 +20,49 @@
       #controls { opacity: 0; pointer-events: none; transform: translateY(-8px); transition: opacity 0.25s, transform 0.25s; }
       body.show-ui #controls { opacity: 1; pointer-events: auto; transform: none; }
       @keyframes marquee-scroll { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }
-      .marquee-track { display: inline-flex; width: max-content; animation: marquee-scroll 24s linear infinite; }
+      @keyframes announce-flow { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+      @keyframes announce-sheen { 0%, 62% { transform: translateX(-140%) skewX(-24deg); opacity: 0; } 70% { opacity: 1; } 100% { transform: translateX(260%) skewX(-24deg); opacity: 0; } }
+      @keyframes announce-wiggle { 0%, 72%, 100% { transform: rotate(0deg) scale(1); } 78% { transform: rotate(-16deg) scale(1.14); } 84% { transform: rotate(14deg) scale(1.14); } 90% { transform: rotate(-10deg) scale(1.06); } 95% { transform: rotate(6deg) scale(1); } }
+      @keyframes announce-badge-pulse { 0%, 100% { box-shadow: 0 0.4vh 1.4vh rgba(0, 0, 0, 0.22), 0 0 0 0 rgba(255, 255, 255, 0.55); } 60% { box-shadow: 0 0.4vh 1.6vh rgba(0, 0, 0, 0.24), 0 0 0 0.9vh rgba(255, 255, 255, 0); } }
+      .announce-ribbon {
+        background: linear-gradient(100deg, #e11d48 0%, #db2777 32%, #9333ea 68%, #e11d48 100%);
+        background-size: 220% 100%;
+        animation: announce-flow 9s ease infinite;
+        box-shadow: 0 0.9vh 3vh -0.4vh rgba(225, 29, 72, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.32), inset 0 -1px 0 rgba(0, 0, 0, 0.14);
+      }
+      .announce-ribbon::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        width: 28%;
+        pointer-events: none;
+        background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.26), transparent);
+        animation: announce-sheen 4.8s ease-in-out infinite;
+      }
+      .announce-badge {
+        animation: announce-badge-pulse 2.4s ease-out infinite;
+      }
+      .announce-mega {
+        display: inline-flex;
+        transform-origin: center;
+        animation: announce-wiggle 3.2s ease-in-out infinite;
+      }
+      .announce-mask {
+        -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 3%, #000 97%, transparent 100%);
+        mask-image: linear-gradient(90deg, transparent 0%, #000 3%, #000 97%, transparent 100%);
+      }
+      .marquee-track {
+        display: inline-flex;
+        align-items: center;
+        width: max-content;
+        will-change: transform;
+        animation: marquee-scroll var(--marquee-dur, 20s) linear infinite;
+        text-shadow: 0 2px 10px rgba(15, 23, 42, 0.28);
+      }
+      .announce-star {
+        color: #fde047;
+        text-shadow: 0 0 12px rgba(253, 224, 71, 0.85);
+      }
     </style>
   </head>
   <body class="kiosk bg-aurora h-full overflow-hidden text-ink-900">
@@ -45,13 +87,15 @@
         </div>
       </header>
 
-      <!-- ───── แถบประกาศข้อความสดจากแอดมิน ───── -->
-      <div id="announceBar" class="relative z-20 flex h-[5vh] min-h-[34px] shrink-0 items-center gap-[1vw] overflow-hidden bg-ink-950 px-[1.8vw] text-white" hidden>
-        <span class="chip shrink-0 bg-rose-500 px-[0.9vw] py-[0.35vh] text-[1.5vh] font-bold text-white">
-          <i data-icon="megaphone" class="h-[1.7vh] w-[1.7vh]"></i> ประกาศ
+      <!-- ───── แถบประกาศข้อความสดจากแอดมิน (High-Visibility Studio Broadcast Ribbon) ───── -->
+      <div id="announceBar" class="announce-ribbon relative z-20 flex h-[6.6vh] min-h-[46px] shrink-0 items-center gap-[1.3vw] overflow-hidden px-[1.6vw] text-white" hidden>
+        <span class="announce-badge relative z-10 inline-flex shrink-0 items-center gap-[0.55vw] rounded-full bg-white px-[1.25vw] py-[0.65vh] text-[2vh] font-extrabold tracking-tight text-rose-600 ring-2 ring-white/40">
+          <span class="h-[1vh] w-[1vh] rounded-full bg-rose-500 animate-live"></span>
+          <span class="announce-mega"><i data-icon="megaphone" class="h-[2.2vh] w-[2.2vh]"></i></span>
+          <span>ประกาศ</span>
         </span>
-        <div class="min-w-0 flex-1 overflow-hidden whitespace-nowrap text-[2vh] font-medium text-white/95">
-          <span id="announceText" class="inline-block"></span>
+        <div class="announce-mask relative z-10 min-w-0 flex-1 overflow-hidden whitespace-nowrap text-[2.95vh] font-extrabold tracking-tight text-white">
+          <span id="announceText" class="marquee-track"></span>
         </div>
       </div>
 
@@ -96,7 +140,7 @@
           <div class="bg-studio-dots relative flex flex-col items-center justify-center overflow-hidden px-[2vw] py-[2.2vh]">
             <div class="blob -left-[8vw] -top-[10vh] h-[44vh] w-[44vh] bg-rose-200"></div>
             <div class="blob -bottom-[10vh] -right-[6vw] h-[44vh] w-[44vh] bg-violet-200" style="animation-delay: -6s"></div>
-            <canvas id="mosaicCanvas" class="relative z-10 h-[min(73vh,53vw)] w-[min(73vh,53vw)] rounded-full bg-white shadow-[0_3vh_8vh_-1.5vh_rgba(15,23,42,0.18)] ring-[0.7vh] ring-white"></canvas>
+            <canvas id="mosaicCanvas" class="relative z-10 h-[min(71vh,52vw)] w-[min(71vh,52vw)] rounded-full bg-white shadow-[0_3vh_8vh_-1.5vh_rgba(15,23,42,0.18)] ring-[0.7vh] ring-white"></canvas>
             <div class="relative z-10 mt-[2vh] flex items-center gap-[0.8vw] rounded-full bg-white/90 px-[1.5vw] py-[0.8vh] text-[1.85vh] font-semibold text-ink-800 shadow-[0_1vh_3vh_-0.8vh_rgba(15,23,42,0.12)] ring-1 ring-black/[0.06] backdrop-blur-xl">
               <span class="h-[1vh] w-[1vh] rounded-full bg-brand"></span>
               <span id="mosaicCountLine">ตราโรงเรียนอนุสรณ์ศุภมาศ · Live Photo Mosaic</span>
@@ -163,6 +207,20 @@
                 <img id="gridSpotQr" class="block h-[20vh] w-[20vh] rounded-[0.8vh]" alt="QR" />
                 <div class="mt-[0.7vh] text-[1.7vh] font-bold text-ink-800">สแกนรับภาพนี้</div>
               </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ───── ป๊อปอัปแจ้งเตือนทันทีเมื่อแอดมินส่งประกาศใหม่ (6.5 วิ) ───── -->
+        <div id="announceAlert" class="pointer-events-none absolute inset-0 z-40 grid place-items-center bg-ink-950/35 px-[4vw] backdrop-blur-md animate-fade-in" hidden>
+          <div class="relative w-full max-w-[72vw] overflow-hidden rounded-[3vh] bg-white p-[4vh] text-center shadow-[0_3vh_9vh_-1vh_rgba(225,29,72,0.4)] ring-[0.5vh] ring-rose-500/30 animate-pop-in">
+            <div class="inline-flex items-center gap-[0.8vw] rounded-full bg-brand px-[2vw] py-[1vh] text-[2.5vh] font-extrabold text-white shadow-lg">
+              <span class="announce-mega"><i data-icon="megaphone" class="h-[2.8vh] w-[2.8vh]"></i></span>
+              <span>ประกาศใหม่จากผู้จัดงาน!</span>
+            </div>
+            <p id="announceAlertText" class="mt-[3vh] text-balance text-[4.8vh] font-extrabold leading-snug tracking-tight text-ink-950"></p>
+            <div class="absolute inset-x-0 bottom-0 h-[0.7vh] bg-ink-100">
+              <div id="announceAlertBar" class="progress-bar h-full bg-brand" style="animation-duration: 6.5s"></div>
             </div>
           </div>
         </div>

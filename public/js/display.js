@@ -50,6 +50,8 @@ const state = {
   online: true,
   layer: 0,
   lastDrawNonce: null,
+  lastAnnouncement: null,
+  announceAlertTimer: null,
   luckyActive: false,
   luckyTimers: [],
   luckyWonIds: new Set(),
@@ -122,19 +124,27 @@ function applyConfig(cfg = {}) {
   });
   document.title = `${title} — Live`;
 
-  // 1) แถบประกาศข้อความสดจากแอดมิน
+  // 1) แถบประกาศข้อความสดจากแอดมิน (แถบไล่สีวิ่งตลอด + ป๊อปอัปดึงสายตาเมื่อมีประกาศใหม่)
   const ann = String(cfg.displayAnnouncement || '').trim();
   const bar = $('#announceBar');
   const txt = $('#announceText');
   if (bar && txt) {
     bar.hidden = !ann;
-    if (ann) {
-      if (ann.length > 48) {
-        txt.className = 'marquee-track';
-        txt.innerHTML = `<span class="pr-[6vw]">${esc(ann)}</span><span class="pr-[6vw]">${esc(ann)}</span>`;
+    if (ann !== state.lastAnnouncement) {
+      const isNewLiveUpdate = state.lastAnnouncement !== null && Boolean(ann);
+      state.lastAnnouncement = ann;
+      if (ann) {
+        // ทำซ้ำหลายชุดเพื่อให้วิ่งต่อเนื่องไร้รอยต่อแม้เป็นข้อความสั้น
+        const repeatCount = ann.length < 36 ? 4 : ann.length < 75 ? 3 : 2;
+        const unit = Array.from({ length: repeatCount }, () => `<span class="inline-flex items-center"><span class="px-[2.4vw]">${esc(ann)}</span><span class="announce-star text-[2.2vh]" aria-hidden="true">✦</span></span>`).join('');
+        const durSec = Math.round(clamp((ann.length * repeatCount) * 0.24, 16, 46));
+        txt.style.setProperty('--marquee-dur', `${durSec}s`);
+        txt.innerHTML = `<span class="inline-flex items-center">${unit}</span><span class="inline-flex items-center" aria-hidden="true">${unit}</span>`;
+        if (isNewLiveUpdate && !state.luckyActive) showAnnounceAlert(ann);
       } else {
-        txt.className = 'inline-block';
-        txt.textContent = ann;
+        txt.innerHTML = '';
+        const alertBox = $('#announceAlert');
+        if (alertBox) alertBox.hidden = true;
       }
     }
   }
@@ -165,6 +175,25 @@ function applyConfig(cfg = {}) {
     state.lastDrawNonce = nonce;
     if (state.items.length) startLuckyDraw();
   }
+}
+
+function showAnnounceAlert(message) {
+  const modal = $('#announceAlert');
+  const textEl = $('#announceAlertText');
+  const barEl = $('#announceAlertBar');
+  if (!modal || !textEl) return;
+  clearTimeout(state.announceAlertTimer);
+  textEl.textContent = message;
+  modal.hidden = false;
+  if (barEl) {
+    barEl.classList.remove('progress-bar');
+    void barEl.offsetWidth;
+    barEl.classList.add('progress-bar');
+  }
+  audio.beep?.(false);
+  state.announceAlertTimer = setTimeout(() => {
+    modal.hidden = true;
+  }, 6500);
 }
 
 // ───── Lucky Draw (สุ่มผู้โชคดีพร้อมคอนเฟตติ) ─────
@@ -457,7 +486,7 @@ async function showGridSpot(item) {
 // ───── Live Photo Mosaic (ตราโรงเรียน อศ.) ─────
 function mosaicTargetPx() {
   const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-  return Math.round(Math.min(window.innerHeight * 0.73, window.innerWidth * 0.53) * dpr);
+  return Math.round(Math.min(window.innerHeight * 0.71, window.innerWidth * 0.52) * dpr);
 }
 
 async function showMosaicItem(item, fresh = false) {
