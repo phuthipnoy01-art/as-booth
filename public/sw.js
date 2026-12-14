@@ -4,7 +4,7 @@
 //  (ไม่แคช /api/* — ข้อมูลภาพจริงยังมาจากเซิร์ฟเวอร์เสมอ)
 //  * แก้ไขไฟล์ในโปรเจกต์แล้ว ให้เปลี่ยน VERSION เพื่อบังคับอัปเดตแคช
 // ─────────────────────────────────────────────────────────────
-const VERSION = 'asbooth-v2.4.1';
+const VERSION = 'asbooth-v2.4.2';
 
 const SHELL = [
   '/',
@@ -20,6 +20,7 @@ const SHELL = [
   '/apple-touch-icon.png',
   '/logo.svg',
   '/images/school-crest.png',
+  '/images/booth-kiosk-3d.webp',
   '/manifest.webmanifest',
   '/js/admin.js',
   '/js/admin-page.js',

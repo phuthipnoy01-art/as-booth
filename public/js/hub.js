@@ -129,7 +129,38 @@ function renderShortcuts() {
   });
 }
 
+function initBoothModel3D() {
+  const card = $('#boothMenuCard');
+  const rig = $('#boothKioskRig');
+  const shadow = $('#boothKioskShadow');
+  if (!card || !rig || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+
+  card.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'touch') return;
+    const r = card.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    const nx = ((e.clientX - r.left) / r.width) * 2 - 1;
+    const ny = ((e.clientY - r.top) / r.height) * 2 - 1;
+    rig.classList.add('is-tilting');
+    rig.style.setProperty('--ry', `${(nx * 13).toFixed(2)}deg`);
+    rig.style.setProperty('--rx', `${(-ny * 9).toFixed(2)}deg`);
+    rig.style.setProperty('--ty', '-7px');
+    rig.style.setProperty('--sc', '1.05');
+    if (shadow) shadow.style.setProperty('--sx', `${(-nx * 10).toFixed(1)}px`);
+  });
+
+  card.addEventListener('pointerleave', () => {
+    rig.classList.remove('is-tilting');
+    rig.style.setProperty('--ry', '0deg');
+    rig.style.setProperty('--rx', '0deg');
+    rig.style.setProperty('--ty', '0px');
+    rig.style.setProperty('--sc', '1');
+    if (shadow) shadow.style.setProperty('--sx', '0px');
+  });
+}
+
 applyBranding();
+initBoothModel3D();
 tickClock();
 setInterval(tickClock, 10_000);
 renderShortcuts();
