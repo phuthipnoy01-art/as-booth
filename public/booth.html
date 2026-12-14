@@ -220,13 +220,31 @@
 
     <!-- ═════════ 5) ผลลัพธ์ ปริ้นต์ และรับไฟล์ ═════════ -->
     <section id="screen-result" class="screen bg-aurora" hidden>
-      <header class="flex items-center justify-center gap-4 px-8 py-4">
+      <canvas id="resultConfetti" class="pointer-events-none absolute inset-0 z-20 h-full w-full"></canvas>
+      <header class="relative z-10 flex items-center justify-center gap-4 px-8 py-4">
         <nav class="steps" data-current="result"></nav>
       </header>
 
-      <main class="flex min-h-0 flex-1 gap-8 px-8 pb-6 portrait:flex-col">
-        <div class="grid min-h-0 min-w-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] place-items-center p-3">
-          <img id="resultImg" alt="ภาพของคุณ" class="max-h-full max-w-full rounded-[1.15rem] bg-white object-contain shadow-[0_36px_84px_-24px_rgba(15,23,42,0.28)] ring-[10px] ring-white" />
+      <main class="relative z-10 flex min-h-0 flex-1 gap-8 px-8 pb-6 portrait:flex-col">
+        <div class="relative flex min-h-0 min-w-0 flex-1 flex-col items-center justify-start px-3 pb-3 pt-0.5">
+          <!-- ช่องเครื่องปริ้นต์สตูดิโอจำลอง -->
+          <div id="printerSlot" class="relative z-10 flex w-[min(23rem,88%)] shrink-0 flex-col items-center">
+            <div class="flex w-full items-center justify-between rounded-t-2xl bg-white/95 px-4 py-2 shadow-[0_6px_18px_-8px_rgba(15,23,42,0.14)] ring-1 ring-black/[0.07] backdrop-blur-xl">
+              <span class="flex items-center gap-2 text-xs font-bold tracking-wide text-ink-800 sm:text-sm">
+                <span id="printerLed" class="h-2.5 w-2.5 rounded-full bg-rose-500 animate-live"></span>
+                <span id="printerLabel">กำลังพิมพ์และล้างฟิล์ม…</span>
+              </span>
+              <span class="rounded-full bg-ink-100 px-2 py-0.5 text-[10px] font-bold tracking-widest text-ink-500">AS-PRINT</span>
+            </div>
+            <div class="h-3.5 w-[94%] rounded-b-xl bg-gradient-to-b from-ink-950 via-ink-800 to-ink-700 shadow-inner ring-1 ring-black/20"></div>
+          </div>
+
+          <!-- ช่องปล่อยกระดาษ: ภาพค่อย ๆ ไหลลงมาจากปากเครื่องปริ้นต์พร้อมเอฟเฟกต์ล้างฟิล์มโพลารอยด์ -->
+          <div class="relative -mt-1.5 flex min-h-0 w-full flex-1 items-start justify-center overflow-hidden pt-2">
+            <div id="resultSheetWrap" class="result-sheet-wrap flex h-full max-h-full max-w-full items-start justify-center p-2.5">
+              <img id="resultImg" alt="ภาพของคุณ" class="result-photo max-h-full max-w-full rounded-[1.15rem] bg-white object-contain shadow-[0_32px_78px_-22px_rgba(15,23,42,0.28)] ring-[10px] ring-white" />
+            </div>
+          </div>
         </div>
 
         <aside class="scrollbar-thin flex w-[min(34vw,29rem)] shrink-0 flex-col gap-4 overflow-y-auto p-1 portrait:w-full">

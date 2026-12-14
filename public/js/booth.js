@@ -839,8 +839,8 @@ async function finishCapture(orderedShots = state.shots) {
       prints: 0,
     };
     state.shots = [];
-    audio.chime();
-    setTimeout(() => audio.speakDone(), 350);
+    audio.printerSlide();
+    setTimeout(() => audio.speakDone(), 1550);
     go('result');
   } finally {
     $('#processing').hidden = true;
@@ -981,14 +981,92 @@ function cancelAutoPrint() {
   $('#autoPrintBar').hidden = true;
 }
 
+let resultConfettiRaf = 0;
+let resultRevealTimer = null;
+
+function stopResultConfetti() {
+  cancelAnimationFrame(resultConfettiRaf);
+  clearTimeout(resultRevealTimer);
+  const cv = $('#resultConfetti');
+  if (cv) cv.getContext('2d')?.clearRect(0, 0, cv.width, cv.height);
+}
+
+function launchResultConfetti() {
+  const cv = $('#resultConfetti');
+  if (!cv || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  cv.width = window.innerWidth;
+  cv.height = window.innerHeight;
+  const ctx = cv.getContext('2d');
+  const originX = cv.width * 0.34;
+  const originY = cv.height * 0.42;
+  const colors = ['#f43f5e', '#ec4899', '#8b5cf6', '#f59e0b', '#38bdf8', '#fde047'];
+  const pieces = Array.from({ length: 68 }, () => {
+    const ang = -Math.PI * 0.15 - Math.random() * Math.PI * 0.7;
+    const spd = 4 + Math.random() * 8.5;
+    return {
+      x: originX + (Math.random() - 0.5) * 140,
+      y: originY + (Math.random() - 0.5) * 60,
+      vx: Math.cos(ang) * spd + (Math.random() - 0.5) * 3,
+      vy: Math.sin(ang) * spd - 2,
+      w: 6 + Math.random() * 6,
+      h: 4 + Math.random() * 5,
+      rot: Math.random() * Math.PI * 2,
+      vrot: (Math.random() - 0.5) * 0.25,
+      color: colors[Math.floor(Math.random() * colors.length)],
+    };
+  });
+  const start = performance.now();
+  const draw = (now) => {
+    const dt = now - start;
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    const alpha = Math.max(0, 1 - Math.max(0, dt - 1700) / 900);
+    ctx.globalAlpha = alpha;
+    for (const p of pieces) {
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += 0.22;
+      p.vx *= 0.99;
+      p.rot += p.vrot;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      ctx.restore();
+    }
+    if (alpha > 0.02 && state.screen === 'result') resultConfettiRaf = requestAnimationFrame(draw);
+    else ctx.clearRect(0, 0, cv.width, cv.height);
+  };
+  cancelAnimationFrame(resultConfettiRaf);
+  resultConfettiRaf = requestAnimationFrame(draw);
+}
+
 function enterResult() {
   const r = state.result;
   if (!r) return go('attract');
+  stopResultConfetti();
   const img = $('#resultImg');
+  const wrap = $('#resultSheetWrap');
+  const led = $('#printerLed');
+  const lbl = $('#printerLabel');
   img.src = r.digitalUrl;
-  img.classList.remove('animate-pop-in');
-  void img.offsetWidth;
-  img.classList.add('animate-pop-in');
+
+  if (wrap && img) {
+    wrap.classList.remove('is-ejecting');
+    img.classList.remove('is-developing');
+    if (led) led.className = 'h-2.5 w-2.5 rounded-full bg-rose-500 animate-live';
+    if (lbl) lbl.textContent = 'กำลังพิมพ์และล้างฟิล์ม…';
+    void wrap.offsetWidth;
+    wrap.classList.add('is-ejecting');
+    img.classList.add('is-developing');
+    resultRevealTimer = setTimeout(() => {
+      if (state.screen !== 'result') return;
+      if (led) led.className = 'h-2.5 w-2.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.65)]';
+      if (lbl) lbl.textContent = 'ภาพของคุณพร้อมแล้ว! ✨';
+      launchResultConfetti();
+    }, 1450);
+  }
+
   state.copies = S().print.copies;
   renderCopies();
   renderPrintCard();
@@ -1014,6 +1092,7 @@ function releaseResult() {
 async function retake() {
   const r = state.result;
   if (!r) return;
+  stopResultConfetti();
   cancelAutoPrint();
   uploader.discard(r.id); // ลบภาพเดิมออกจากคิว/เซิร์ฟเวอร์
   releaseResult();
@@ -1022,6 +1101,7 @@ async function retake() {
 }
 
 function resetToAttract() {
+  stopResultConfetti();
   cancelAutoPrint();
   state.abortCapture = true;
   state.retakeTarget = null;

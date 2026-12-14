@@ -61,8 +61,9 @@
             <!-- ปุ่มควบคุมและคำแนะนำ -->
             <div class="flex w-full max-w-sm shrink-0 flex-col md:w-[19.5rem] lg:w-[22rem]">
               <div class="md:card md:p-6">
-                <div class="mb-2.5 flex flex-wrap items-center justify-center gap-2 md:mb-3.5">
+                <div class="mb-2.5 flex flex-wrap items-center justify-center gap-1.5 md:mb-3.5">
                   <button id="btnHoloToggle" type="button" class="holo-pill holo-pill-r" title="เอียงมือถือหรือขยับเมาส์บนรูปเพื่อดูเอฟเฟกต์การ์ด 3D โฮโลแกรม (แตะเพื่อเปิด/ปิด)"></button>
+                  <button id="btnPackReplay" type="button" class="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-white text-rose-500 shadow-sm ring-1 ring-black/[0.08] transition hover:scale-110 hover:bg-rose-50" title="เปิดซองกาชาลุ้นการ์ดอีกครั้ง" aria-label="เปิดซองกาชาอีกครั้ง"><i data-icon="sparkles" class="h-3.5 w-3.5"></i></button>
                   <p id="caption" class="text-center text-xs font-medium text-ink-500 empty:hidden md:text-sm"></p>
                 </div>
 
@@ -150,6 +151,60 @@
           </span>
         </a>
       </footer>
+    </div>
+
+    <!-- หน้าต่างกาชาเปิดซองลุ้นแรร์การ์ด (Gacha Pack Reveal) -->
+    <div id="gachaOverlay" class="gacha-overlay" hidden role="dialog" aria-modal="true" aria-label="เปิดซองกาชาลุ้นแรร์การ์ด">
+      <canvas id="gachaFx" class="pointer-events-none absolute inset-0 h-full w-full"></canvas>
+      <div class="gacha-flash" aria-hidden="true"></div>
+
+      <button id="btnGachaSkip" type="button" class="btn btn-secondary btn-sm fixed right-4 top-4 z-30 rounded-full px-4 text-xs shadow-md">ข้าม <i data-icon="right" class="h-3.5 w-3.5"></i></button>
+
+      <div class="relative z-20 flex flex-col items-center justify-center px-5 text-center">
+        <!-- ซองฟอยล์กาชา (แตะหรือปัดเพื่อฉีกซอง!) -->
+        <div id="gachaPackWrap" class="gacha-pack-wrap">
+          <div class="gacha-pack-aura" aria-hidden="true"></div>
+          <div id="gachaPack" class="gacha-pack" role="button" tabindex="0" aria-label="แตะหรือปัดเพื่อฉีกซองเปิดการ์ด">
+            <!-- แถบหัวซองสำหรับฉีก -->
+            <div class="gacha-pack-top">
+              <div class="gacha-crimp"></div>
+              <div class="flex items-center justify-between px-4 py-1.5 text-[10px] font-extrabold tracking-widest text-white/95">
+                <span>✂ ปัดหรือแตะเพื่อฉีกซอง</span>
+                <span class="rounded-full bg-white/20 px-1.5 py-0.5 text-[9px]">PACK</span>
+              </div>
+              <div class="gacha-tear-line"></div>
+            </div>
+
+            <!-- ตัวซองฟอยล์โฮโลแกรม AS-Booth อศ. -->
+            <div class="gacha-pack-body">
+              <div class="gacha-foil-sheen" aria-hidden="true"></div>
+              <span class="rounded-full bg-white/15 px-3 py-0.5 text-[10px] font-bold tracking-[0.2em] text-white/90 ring-1 ring-white/25 backdrop-blur-sm">COLLECTOR PACK</span>
+              <div class="mt-4 grid h-24 w-24 place-items-center rounded-full bg-white/95 p-2 shadow-[0_12px_32px_rgba(0,0,0,0.22)] ring-4 ring-white/40">
+                <img src="/logo.svg" alt="AS-Booth" class="h-18 w-18" style="width:4.5rem;height:4.5rem" />
+              </div>
+              <div class="mt-4 text-2xl font-extrabold tracking-tight text-white drop-shadow">AS-BOOTH</div>
+              <div class="mt-0.5 text-[11px] font-semibold tracking-widest text-white/80">LIMITED 3D HOLO CARD</div>
+              <div class="mt-5 flex items-center gap-1.5 rounded-full bg-black/25 px-3 py-1 text-[10px] font-bold text-amber-200 ring-1 ring-white/20">
+                <span>R</span>·<span>SR</span>·<span class="text-rose-200">SSR</span>·<span class="text-amber-300">UR ★</span>
+              </div>
+              <div class="gacha-crimp mt-auto w-full"></div>
+            </div>
+          </div>
+          <p class="mt-5 inline-flex items-center gap-2 rounded-full bg-white/90 px-4 py-2 text-sm font-bold text-ink-900 shadow-lg ring-1 ring-black/[0.06] backdrop-blur animate-pulse">
+            <i data-icon="sparkles" class="h-4 w-4 text-rose-500"></i> แตะหรือปัดซองเพื่อเปิดลุ้นระดับการ์ด!
+          </p>
+        </div>
+
+        <!-- การ์ดเปิดตัวหลังฉีกซอง -->
+        <div id="gachaReveal" class="gacha-reveal flex flex-col items-center" hidden>
+          <span id="gachaRarityBanner" class="holo-pill px-4 py-1.5 text-sm shadow-lg"></span>
+          <div class="mt-4 rounded-[1.35rem] bg-white p-2 shadow-[0_32px_80px_-14px_rgba(15,23,42,0.45)] ring-2 ring-white">
+            <img id="gachaRevealImg" class="block max-h-[56vh] w-auto max-w-[78vw] rounded-[0.85rem] object-contain" alt="การ์ดของคุณ" />
+          </div>
+          <p id="gachaAuraLine" class="mt-3 text-base font-extrabold text-ink-950 drop-shadow-sm"></p>
+          <button id="btnGachaContinue" type="button" class="btn btn-primary btn-md mt-4 rounded-full px-8 shadow-xl">รับการ์ด & บันทึกรูป <i data-icon="right" class="h-4 w-4"></i></button>
+        </div>
+      </div>
     </div>
 
     <!-- หน้าต่างขยาย QR Code ให้สแกนง่าย -->

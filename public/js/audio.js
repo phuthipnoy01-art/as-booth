@@ -226,3 +226,80 @@ export function fanfare() {
   ];
   notes.forEach(([f, d, dur]) => tone(f, dur, d, 'triangle', 0.42));
 }
+
+/** เสียงฟีดกระดาษจากช่องปริ้นต์จำลอง (Stepper Whirr + ประกายเสร็จสมบูรณ์) */
+export function printerSlide() {
+  const a = ac();
+  if (!a || !enabled || volume <= 0) return;
+  const t = a.currentTime;
+  const buf = noiseBuffer(a);
+  // จังหวะมอเตอร์ฟีดกระดาษนุ่ม ๆ 3 ช่วง (~1.15 วินาที)
+  [0.02, 0.36, 0.72].forEach((offset) => {
+    const src = a.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    const bp = a.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 1150;
+    bp.Q.value = 2.4;
+    const g = a.createGain();
+    g.gain.setValueAtTime(0.0001, t + offset);
+    g.gain.exponentialRampToValueAtTime(0.14 * volume, t + offset + 0.04);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + offset + 0.27);
+    src.connect(bp).connect(g).connect(a.destination);
+    src.start(t + offset);
+    src.stop(t + offset + 0.3);
+    tone(240, 0.24, offset, 'triangle', 0.08);
+  });
+  // เสียงวิ้งเมื่อกระดาษไหลออกครบ
+  [880, 1174.66, 1567.98].forEach((f, i) => tone(f, 0.26, 1.18 + i * 0.08, 'sine', 0.26));
+}
+
+/** เสียงฉีกซองกาชา + เสียงเปิดตัวตามระดับแรร์การ์ด (r / sr / ssr / ur) */
+export function gachaReveal(tierId = 'r') {
+  const a = ac();
+  if (!a || !enabled || volume <= 0) return;
+  const t = a.currentTime;
+  // เสียงฉีกซองฟอยล์
+  const src = a.createBufferSource();
+  src.buffer = noiseBuffer(a);
+  const hp = a.createBiquadFilter();
+  hp.type = 'highpass';
+  hp.frequency.value = 2800;
+  const g = a.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.45 * volume, t + 0.04);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.26);
+  src.connect(hp).connect(g).connect(a.destination);
+  src.start(t);
+  src.stop(t + 0.28);
+
+  // เมโลดี้เปิดตัวตามระดับการ์ด
+  const melodies = {
+    r: [
+      [587.33, 0.22, 0.22],
+      [880, 0.34, 0.38],
+    ],
+    sr: [
+      [523.25, 0.2, 0.16],
+      [659.25, 0.3, 0.16],
+      [987.77, 0.42, 0.45],
+    ],
+    ssr: [
+      [523.25, 0.18, 0.15],
+      [659.25, 0.28, 0.15],
+      [783.99, 0.38, 0.15],
+      [1046.5, 0.48, 0.24],
+      [1318.5, 0.62, 0.55],
+    ],
+    ur: [
+      [523.25, 0.16, 0.14],
+      [659.25, 0.25, 0.14],
+      [783.99, 0.34, 0.14],
+      [1046.5, 0.43, 0.18],
+      [1318.5, 0.54, 0.2],
+      [1567.98, 0.66, 0.65],
+    ],
+  };
+  (melodies[tierId] || melodies.r).forEach(([f, d, dur]) => tone(f, dur, d, 'triangle', 0.36));
+}

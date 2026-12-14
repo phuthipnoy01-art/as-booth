@@ -15,6 +15,15 @@ const reloadTemplates = async () => {
 onTemplatesChanged(reloadTemplates);
 reloadTemplates().catch(() => {});
 
+try {
+  if (sessionStorage.getItem('asbooth.fromPortal') === '1') {
+    sessionStorage.removeItem('asbooth.fromPortal');
+    document.body.classList.add('portal-arrive');
+  }
+} catch {
+  /* ignore */
+}
+
 initAdmin({
   standalone: true,
   uploader: new Uploader(),

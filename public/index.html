@@ -11,6 +11,8 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="preload" href="/fonts/prompt-thai-800-normal.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="prefetch" href="/booth" />
+    <link rel="prefetch" href="/display" />
+    <link rel="prefetch" href="/admin" />
     <link rel="stylesheet" href="/css/app.css" />
   </head>
   <body class="bg-aurora bg-studio-dots min-h-full overflow-x-hidden">
@@ -49,10 +51,19 @@
         <p class="mx-auto mt-3.5 max-w-xl text-base text-ink-500 sm:text-lg">เลือกโหมดที่ต้องการใช้งาน — ครบทั้งหน้าตู้ถ่ายรูป จอโชว์เรียลไทม์ แกลเลอรี และหลังบ้านในเว็บเดียว</p>
       </section>
 
-      <!-- ───── Bento Mode Cards ───── -->
+      <!-- ───── Bento Mode Cards (โมเดล 3D ครบทั้ง 3 โหมด + ซูมเข้าเมนู) ───── -->
       <section class="mt-9 grid gap-5 lg:grid-cols-3">
-        <!-- ตู้ถ่ายรูป (โมเดลตู้ Photobooth 3D โลโก้ อศ.) -->
-        <a href="/booth" id="boothMenuCard" class="menu-card group relative animate-slide-up bg-gradient-to-b from-white via-white to-rose-50/45" style="animation-delay: 50ms">
+        <!-- 1) ตู้ถ่ายรูป (โมเดลตู้ Photobooth 3D โลโก้ อศ.) -->
+        <a
+          href="/booth"
+          id="boothMenuCard"
+          data-portal-card
+          data-origin-x="39"
+          data-origin-y="58"
+          data-portal-tone="rose"
+          class="menu-card group relative animate-slide-up bg-gradient-to-b from-white via-white to-rose-50/45"
+          style="animation-delay: 50ms"
+        >
           <div class="deco bg-rose-400"></div>
           <div class="flex items-start justify-between gap-3">
             <div>
@@ -66,9 +77,10 @@
 
           <div class="booth-kiosk-stage relative my-3 flex flex-1 flex-col items-center justify-center">
             <div class="booth-kiosk-halo" aria-hidden="true"></div>
-            <div id="boothKioskRig" class="booth-kiosk-rig relative flex items-center justify-center">
+            <div data-tilt-rig class="booth-kiosk-rig relative flex items-center justify-center">
               <div class="booth-kiosk-float relative inline-flex justify-center">
                 <img
+                  data-portal-img
                   src="/images/booth-kiosk-3d.webp"
                   alt="โมเดลตู้ถ่ายรูป AS-Booth โลโก้ อศ."
                   width="637"
@@ -78,48 +90,100 @@
                 <span class="booth-kiosk-flash" aria-hidden="true"></span>
               </div>
             </div>
-            <div id="boothKioskShadow" class="booth-kiosk-shadow" aria-hidden="true"></div>
+            <div data-tilt-shadow class="booth-kiosk-shadow" aria-hidden="true"></div>
           </div>
 
           <p class="mb-3.5 text-center text-xs font-medium text-ink-500">ถ่าย 3-2-1 แฟลชสด · 12 ฟิลเตอร์ · ปริ้นต์ + QR</p>
           <span class="btn btn-primary btn-shimmer-soft btn-md mt-auto w-full rounded-full">เปิดตู้ถ่ายรูป <i data-icon="right" class="h-4 w-4 transition group-hover:translate-x-1"></i></span>
         </a>
 
-        <!-- จอประชาสัมพันธ์ -->
-        <div class="menu-card animate-slide-up" style="animation-delay: 100ms">
+        <!-- 2) จอประชาสัมพันธ์ (โมเดลจอทีวี 3D โชว์ตรา อศ.) -->
+        <div
+          id="displayMenuCard"
+          data-portal-card
+          data-origin-x="50"
+          data-origin-y="33"
+          data-portal-tone="violet"
+          class="menu-card group relative animate-slide-up bg-gradient-to-b from-white via-white to-violet-50/45"
+          style="animation-delay: 100ms"
+        >
           <div class="deco bg-violet-400"></div>
-          <div class="flex items-start justify-between gap-4">
-            <div class="icon-tile bg-gradient-to-br from-violet-500 to-indigo-500 shadow-violet-500/25"><i data-icon="monitor" class="h-7 w-7"></i></div>
-            <div class="rounded-2xl bg-ink-50 px-3.5 py-2 text-right ring-1 ring-black/[0.05]">
-              <div id="hubTotal" class="text-3xl font-extrabold leading-none tabular-nums tracking-tight text-ink-950">–</div>
-              <div class="mt-1 text-[11px] font-medium text-ink-400">ภาพทั้งหมด</div>
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <h2 class="text-2xl font-extrabold tracking-tight text-ink-950">จอประชาสัมพันธ์</h2>
+              <p class="mt-0.5 text-xs font-medium text-ink-500">Live Display · ทีวี / โปรเจกเตอร์</p>
+            </div>
+            <div class="shrink-0 rounded-2xl bg-violet-50/90 px-3 py-1.5 text-right ring-1 ring-violet-200/70">
+              <div id="hubTotal" class="text-xl font-extrabold leading-none tabular-nums tracking-tight text-ink-950">–</div>
+              <div class="mt-0.5 text-[10px] font-semibold text-violet-600">ภาพทั้งหมด</div>
             </div>
           </div>
-          <h2 class="mt-5 text-2xl font-bold tracking-tight text-ink-950">จอประชาสัมพันธ์</h2>
-          <p class="mt-0.5 text-sm text-ink-500">Live Display · จอที่ 2 / ทีวี / โปรเจกเตอร์</p>
-          <p class="mt-5 text-sm leading-relaxed text-ink-600">แสดงสไลด์โชว์ แกลเลอรีวอลล์ และโมเสกตรา อศ. แบบเรียลไทม์ พร้อม QR รับภาพและไฮไลต์ภาพใหม่ล่าสุดอัตโนมัติ</p>
-          <div class="mt-auto grid grid-cols-2 gap-2.5 pt-5">
-            <a href="/display?mode=slideshow" class="btn btn-dark btn-md rounded-full text-sm"><i data-icon="image" class="h-4 w-4"></i> Slideshow</a>
-            <a href="/display?mode=grid" class="btn btn-secondary btn-md rounded-full text-sm"><i data-icon="grid" class="h-4 w-4 text-ink-600"></i> Grid Wall</a>
-            <a href="/display?mode=mosaic" class="btn btn-soft btn-md col-span-2 rounded-full text-sm"><i data-icon="sparkles" class="h-4 w-4"></i> Photo Mosaic ตราโรงเรียน อศ.</a>
+
+          <a href="/display?mode=mosaic" data-portal-link class="booth-kiosk-stage relative my-2.5 flex flex-1 flex-col items-center justify-center focus:outline-none" aria-label="เปิดจอประชาสัมพันธ์">
+            <div class="booth-kiosk-halo booth-kiosk-halo-violet" aria-hidden="true"></div>
+            <div data-tilt-rig class="booth-kiosk-rig relative flex items-center justify-center">
+              <div class="booth-kiosk-float relative inline-flex justify-center" style="animation-delay: -1.5s">
+                <img
+                  data-portal-img
+                  src="/images/display-tv-3d.webp"
+                  alt="โมเดลจอทีวีประชาสัมพันธ์ AS-Booth โชว์ตราโรงเรียน อศ."
+                  width="654"
+                  height="814"
+                  class="booth-kiosk-img h-48 w-auto select-none object-contain sm:h-52"
+                />
+              </div>
+            </div>
+            <div data-tilt-shadow class="booth-kiosk-shadow" aria-hidden="true"></div>
+          </a>
+
+          <div class="mt-auto grid grid-cols-2 gap-2 pt-2">
+            <a href="/display?mode=slideshow" data-portal-link class="btn btn-dark btn-sm h-10 rounded-full text-xs sm:text-sm"><i data-icon="image" class="h-4 w-4"></i> Slideshow</a>
+            <a href="/display?mode=grid" data-portal-link class="btn btn-secondary btn-sm h-10 rounded-full text-xs sm:text-sm"><i data-icon="grid" class="h-4 w-4 text-ink-600"></i> Grid Wall</a>
+            <a href="/display?mode=mosaic" data-portal-link class="btn btn-soft btn-sm col-span-2 h-10 rounded-full text-xs sm:text-sm"><i data-icon="sparkles" class="h-4 w-4"></i> Photo Mosaic ตราโรงเรียน อศ.</a>
           </div>
         </div>
 
-        <!-- ผู้ดูแลระบบ -->
-        <a href="/admin" class="menu-card group animate-slide-up" style="animation-delay: 150ms">
+        <!-- 3) ผู้ดูแลระบบ (โมเดลคอนโซลแท็บเล็ต 3D + แม่กุญแจ) -->
+        <a
+          href="/admin"
+          id="adminMenuCard"
+          data-portal-card
+          data-origin-x="50"
+          data-origin-y="44"
+          data-portal-tone="ink"
+          class="menu-card group relative animate-slide-up bg-gradient-to-b from-white via-white to-ink-100/50"
+          style="animation-delay: 150ms"
+        >
           <div class="deco bg-zinc-400"></div>
-          <div class="flex items-center justify-between gap-3">
-            <div class="icon-tile bg-ink-900 shadow-black/20"><i data-icon="sliders" class="h-7 w-7"></i></div>
-            <span class="rounded-full bg-ink-100 px-3 py-1 text-[11px] font-semibold tracking-wide text-ink-600 ring-1 ring-black/[0.05]">PIN LOCKED</span>
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <h2 class="text-2xl font-extrabold tracking-tight text-ink-950">ผู้ดูแลระบบ</h2>
+              <p class="mt-0.5 text-xs font-medium text-ink-500">Admin Console · ตั้งค่าและควบคุม</p>
+            </div>
+            <span class="inline-flex shrink-0 items-center gap-1 rounded-full bg-ink-100 px-3 py-1 text-[11px] font-bold tracking-wide text-ink-700 ring-1 ring-black/[0.06]">
+              <i data-icon="lock" class="h-3 w-3"></i> PIN
+            </span>
           </div>
-          <h2 class="mt-5 text-2xl font-bold tracking-tight text-ink-950">ผู้ดูแลระบบ</h2>
-          <p class="mt-0.5 text-sm text-ink-500">Admin Console · ตั้งค่าและควบคุม</p>
-          <ul class="mt-5 space-y-2.5 text-sm text-ink-600">
-            <li class="flex items-center gap-2.5"><span class="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-ink-100 text-ink-700"><i data-icon="check" class="h-3.5 w-3.5"></i></span> ชื่องาน กล้อง และคุณภาพไฟล์</li>
-            <li class="flex items-center gap-2.5"><span class="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-ink-100 text-ink-700"><i data-icon="check" class="h-3.5 w-3.5"></i></span> Cloud Frames & Print Calibration</li>
-            <li class="flex items-center gap-2.5"><span class="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-ink-100 text-ink-700"><i data-icon="check" class="h-3.5 w-3.5"></i></span> ซ่อน / ลบภาพบนโฮสและตั้งรหัสอัลบั้ม</li>
-          </ul>
-          <span class="btn btn-secondary btn-md mt-7 w-full rounded-full group-hover:bg-ink-900 group-hover:text-white group-hover:ring-ink-900"><i data-icon="lock" class="h-4 w-4"></i> เข้าสู่หน้าแอดมิน</span>
+
+          <div class="booth-kiosk-stage relative my-3 flex flex-1 flex-col items-center justify-center">
+            <div class="booth-kiosk-halo booth-kiosk-halo-ink" aria-hidden="true"></div>
+            <div data-tilt-rig class="booth-kiosk-rig relative flex items-center justify-center">
+              <div class="booth-kiosk-float relative inline-flex justify-center" style="animation-delay: -3s">
+                <img
+                  data-portal-img
+                  src="/images/admin-console-3d.webp"
+                  alt="โมเดลคอนโซลผู้ดูแลระบบ AS-Booth"
+                  width="614"
+                  height="732"
+                  class="booth-kiosk-img h-48 w-auto select-none object-contain sm:h-52"
+                />
+              </div>
+            </div>
+            <div data-tilt-shadow class="booth-kiosk-shadow" aria-hidden="true"></div>
+          </div>
+
+          <p class="mb-3.5 text-center text-xs font-medium text-ink-500">กล้อง · Cloud Frames · สถิติ ZIP & ลบภาพ</p>
+          <span class="btn btn-secondary btn-md mt-auto w-full rounded-full group-hover:bg-ink-900 group-hover:text-white group-hover:ring-ink-900"><i data-icon="lock" class="h-4 w-4"></i> เข้าสู่หน้าแอดมิน</span>
         </a>
       </section>
 

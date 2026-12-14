@@ -1,5 +1,6 @@
 // ───── หน้าดาวน์โหลด / แชร์ / พิมพ์ภาพ (/view?id=...) ─────
 import QRCode from './vendor/qrcode.mjs';
+import * as audio from './audio.js';
 import { composeStripPrintCanvas } from './compositor.js';
 import { hydrateIcons, icon } from './icons.js';
 import { printImage } from './print.js';
@@ -298,6 +299,7 @@ function ready(meta) {
     if (hint) hint.hidden = !isStrip;
     show('stateReady');
     initHoloCard(id);
+    maybeOpenGachaPack(url);
   };
   img.onerror = () => setTimeout(check, 3000);
   img.src = url;
@@ -412,6 +414,222 @@ function closeQrModal() {
   const modal = $('#qrModal');
   if (modal) modal.hidden = true;
 }
+
+// ───── Gacha Pack Reveal (กาชาเปิดซองลุ้นแรร์การ์ด) ─────
+const PACK_COLORS = {
+  r: ['#e2e8f0', '#cbd5e1', '#94a3b8', '#ffffff', '#c4b5fd'],
+  sr: ['#38bdf8', '#818cf8', '#c084fc', '#f472b6', '#ffffff'],
+  ssr: ['#f43f5e', '#ec4899', '#a855f7', '#fbbf24', '#38bdf8'],
+  ur: ['#fde047', '#f59e0b', '#f43f5e', '#a855f7', '#22d3ee', '#ffffff'],
+};
+
+let gachaRaf = 0;
+let gachaActive = false;
+let gachaOpened = false;
+let gachaPhotoUrl = '';
+
+function stopGachaFx() {
+  cancelAnimationFrame(gachaRaf);
+  const cv = $('#gachaFx');
+  if (cv) cv.getContext('2d')?.clearRect(0, 0, cv.width, cv.height);
+}
+
+function launchGachaBurst(tierId = 'r') {
+  const cv = $('#gachaFx');
+  if (!cv) return;
+  cv.width = window.innerWidth;
+  cv.height = window.innerHeight;
+  const ctx = cv.getContext('2d');
+  const cx = cv.width / 2;
+  const cy = cv.height / 2;
+  const palette = PACK_COLORS[tierId] || PACK_COLORS.r;
+  const count = tierId === 'ur' ? 130 : tierId === 'ssr' ? 100 : tierId === 'sr' ? 75 : 55;
+  const particles = Array.from({ length: count }, () => {
+    const a = Math.random() * Math.PI * 2;
+    const sp = 3 + Math.random() * (tierId === 'ur' || tierId === 'ssr' ? 12 : 9);
+    return {
+      x: cx,
+      y: cy,
+      vx: Math.cos(a) * sp,
+      vy: Math.sin(a) * sp - 1.5,
+      size: 4 + Math.random() * 7,
+      rot: Math.random() * Math.PI * 2,
+      vrot: (Math.random() - 0.5) * 0.28,
+      star: Math.random() < 0.45,
+      color: palette[Math.floor(Math.random() * palette.length)],
+    };
+  });
+  const start = performance.now();
+  const draw = (now) => {
+    const dt = now - start;
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    // วงคลื่นแสงระเบิดตอนเปิดซอง
+    if (dt < 750) {
+      const p = dt / 750;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, 30 + p * Math.max(cv.width, cv.height) * 0.55, 0, Math.PI * 2);
+      ctx.strokeStyle = palette[0];
+      ctx.globalAlpha = (1 - p) * 0.65;
+      ctx.lineWidth = Math.max(2, (1 - p) * 18);
+      ctx.stroke();
+      ctx.restore();
+    }
+    const alpha = Math.max(0, 1 - Math.max(0, dt - 1800) / 1000);
+    ctx.globalAlpha = alpha;
+    for (const p of particles) {
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += 0.16;
+      p.vx *= 0.985;
+      p.rot += p.vrot;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.fillStyle = p.color;
+      if (p.star) {
+        ctx.beginPath();
+        ctx.moveTo(0, -p.size);
+        ctx.lineTo(p.size * 0.32, -p.size * 0.32);
+        ctx.lineTo(p.size, 0);
+        ctx.lineTo(p.size * 0.32, p.size * 0.32);
+        ctx.lineTo(0, p.size);
+        ctx.lineTo(-p.size * 0.32, p.size * 0.32);
+        ctx.lineTo(-p.size, 0);
+        ctx.lineTo(-p.size * 0.32, -p.size * 0.32);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        ctx.fillRect(-p.size / 2, -p.size * 0.35, p.size, p.size * 0.7);
+      }
+      ctx.restore();
+    }
+    if (alpha > 0.02 && gachaActive) gachaRaf = requestAnimationFrame(draw);
+    else ctx.clearRect(0, 0, cv.width, cv.height);
+  };
+  cancelAnimationFrame(gachaRaf);
+  gachaRaf = requestAnimationFrame(draw);
+}
+
+function closeGachaPack() {
+  const ov = $('#gachaOverlay');
+  if (!ov) return;
+  gachaActive = false;
+  stopGachaFx();
+  ov.hidden = true;
+  ov.classList.remove('is-tearing', 'is-revealed', 'tier-r', 'tier-sr', 'tier-ssr', 'tier-ur');
+  // ให้การ์ดหลักเล่นแสงวิ้งต้อนรับต่อเนื่อง
+  holo.introUntil = performance.now() + 2000;
+}
+
+function tearOpenGachaPack() {
+  if (!gachaActive || gachaOpened) return;
+  gachaOpened = true;
+  const ov = $('#gachaOverlay');
+  const packWrap = $('#gachaPackWrap');
+  const reveal = $('#gachaReveal');
+  const rarity = holo.rarity || getCardRarity(id);
+
+  try {
+    sessionStorage.setItem(`asbooth.pack.${id}`, '1');
+  } catch {
+    /* ignore */
+  }
+
+  audio.unlockAudio();
+  audio.gachaReveal(rarity.id);
+  ov.classList.add('is-tearing');
+
+  setTimeout(() => {
+    if (!gachaActive) return;
+    launchGachaBurst(rarity.id);
+  }, 190);
+
+  setTimeout(() => {
+    if (!gachaActive) return;
+    if (packWrap) packWrap.hidden = true;
+    const banner = $('#gachaRarityBanner');
+    if (banner) {
+      banner.className = `holo-pill px-4 py-1.5 text-sm shadow-lg ${rarity.pillCls}`;
+      banner.innerHTML = `${icon('sparkles', 'h-4 w-4')} <span>${rarity.code} · ${rarity.title}</span>`;
+    }
+    const imgEl = $('#gachaRevealImg');
+    if (imgEl) imgEl.src = gachaPhotoUrl;
+    const auraEl = $('#gachaAuraLine');
+    if (auraEl) auraEl.textContent = `✦ ออร่าประจำการ์ด: ${rarity.aura}`;
+    if (reveal) reveal.hidden = false;
+    ov.classList.add('is-revealed');
+  }, 440);
+}
+
+function openGachaPack(photoUrl, { force = false } = {}) {
+  gachaPhotoUrl = photoUrl || $('#photo')?.src || '';
+  const ov = $('#gachaOverlay');
+  if (!ov || !gachaPhotoUrl) return;
+  if (!force && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+
+  const rarity = holo.rarity || getCardRarity(id);
+  gachaActive = true;
+  gachaOpened = false;
+  ov.classList.remove('is-tearing', 'is-revealed', 'tier-r', 'tier-sr', 'tier-ssr', 'tier-ur');
+  ov.classList.add(`tier-${rarity.id}`);
+  const packWrap = $('#gachaPackWrap');
+  const reveal = $('#gachaReveal');
+  if (packWrap) packWrap.hidden = false;
+  if (reveal) reveal.hidden = true;
+  ov.hidden = false;
+}
+
+function maybeOpenGachaPack(photoUrl) {
+  const qsPack = new URLSearchParams(location.search).get('pack');
+  if (qsPack === '0') return;
+  let alreadySeen = false;
+  try {
+    alreadySeen = sessionStorage.getItem(`asbooth.pack.${id}`) === '1';
+  } catch {
+    /* ignore */
+  }
+  if (qsPack === '1' || !alreadySeen) {
+    openGachaPack(photoUrl, { force: qsPack === '1' });
+  }
+}
+
+function bindGachaEvents() {
+  const pack = $('#gachaPack');
+  if (!pack) return;
+  let swipeStartX = 0;
+  pack.addEventListener('pointerdown', (e) => {
+    swipeStartX = e.clientX;
+  });
+  pack.addEventListener('pointermove', (e) => {
+    if (!swipeStartX || gachaOpened) return;
+    if (Math.abs(e.clientX - swipeStartX) > 42) {
+      swipeStartX = 0;
+      tearOpenGachaPack();
+    }
+  });
+  pack.addEventListener('pointerup', () => {
+    swipeStartX = 0;
+  });
+  pack.addEventListener('click', tearOpenGachaPack);
+  pack.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      tearOpenGachaPack();
+    }
+  });
+  $('#btnGachaSkip')?.addEventListener('click', () => {
+    try {
+      sessionStorage.setItem(`asbooth.pack.${id}`, '1');
+    } catch {
+      /* ignore */
+    }
+    closeGachaPack();
+  });
+  $('#btnGachaContinue')?.addEventListener('click', closeGachaPack);
+  $('#btnPackReplay')?.addEventListener('click', () => openGachaPack($('#photo')?.src, { force: true }));
+}
+bindGachaEvents();
 
 $('#btnSave').addEventListener('click', () => (isIOS ? share() : download()));
 $('#btnShare').addEventListener('click', share);

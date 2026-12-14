@@ -18,6 +18,15 @@ import { $, $$, clamp, esc, fmtTime, keepScreenAwake, publicUrl, registerService
 
 hydrateIcons();
 
+try {
+  if (sessionStorage.getItem('asbooth.fromPortal') === '1') {
+    sessionStorage.removeItem('asbooth.fromPortal');
+    document.body.firstElementChild?.classList.add('portal-arrive');
+  }
+} catch {
+  /* ignore */
+}
+
 const q = new URLSearchParams(location.search);
 const POLL_MS = clamp(Number(q.get('poll')) || 15, 5, 300) * 1000;
 const INTERVAL_MS = clamp(Number(q.get('interval')) || 6, 3, 120) * 1000;

@@ -131,16 +131,17 @@ function renderShortcuts() {
 
 let portalBusy = false;
 
-function cleanupBoothPortal() {
+function cleanupMenuPortals() {
   portalBusy = false;
   document.getElementById('boothPortal')?.remove();
-  const rig = $('#boothKioskRig');
-  if (rig) rig.style.opacity = '';
+  $$('[data-tilt-rig]').forEach((rig) => {
+    rig.style.opacity = '';
+  });
 }
 
-function launchBoothPortal(href) {
-  const img = $('#boothMenuCard img');
-  const rig = $('#boothKioskRig');
+function launchModelPortal(card, href) {
+  const img = card.querySelector('[data-portal-img]');
+  const rig = card.querySelector('[data-tilt-rig]');
   if (
     portalBusy ||
     !img ||
@@ -151,22 +152,24 @@ function launchBoothPortal(href) {
   }
   portalBusy = true;
 
+  const ox = Number(card.dataset.originX || 50);
+  const oy = Number(card.dataset.originY || 50);
+  const isBooth = card.dataset.portalTone === 'rose';
   const rect = img.getBoundingClientRect();
-  // จุดกึ่งกลางช่องประตูม่านเปิดของตู้ Photo Booth (39% แนวนอน, 58% แนวตั้ง)
-  const archX = rect.left + rect.width * 0.39;
-  const archY = rect.top + rect.height * 0.58;
-  const dx = window.innerWidth / 2 - archX;
-  const dy = window.innerHeight / 2 - archY;
+  const focusX = rect.left + rect.width * (ox / 100);
+  const focusY = rect.top + rect.height * (oy / 100);
+  const dx = window.innerWidth / 2 - focusX;
+  const dy = window.innerHeight / 2 - focusY;
 
   const portal = document.createElement('div');
   portal.id = 'boothPortal';
   portal.className = 'booth-portal';
   portal.innerHTML = `
     <div class="booth-portal-veil"></div>
-    <div class="booth-portal-rig" style="left:${rect.left}px;top:${rect.top}px;width:${rect.width}px;height:${rect.height}px;transform:translate3d(0,0,0) scale(1)">
-      <div class="booth-portal-doorglow"></div>
+    <div class="booth-portal-rig" style="left:${rect.left}px;top:${rect.top}px;width:${rect.width}px;height:${rect.height}px;transform-origin:${ox}% ${oy}%;transform:translate3d(0,0,0) scale(1)">
+      <div class="booth-portal-doorglow" style="left:${ox}%;top:${oy}%"></div>
       <img src="${esc(img.currentSrc || img.src)}" alt="" />
-      <span class="booth-kiosk-flash" style="animation:kiosk-lens-flash 0.55s ease-out 1"></span>
+      ${isBooth ? `<span class="booth-kiosk-flash" style="animation:kiosk-lens-flash 0.55s ease-out 1"></span>` : ''}
     </div>
     <div class="booth-portal-bloom"></div>`;
   document.body.appendChild(portal);
@@ -180,21 +183,21 @@ function launchBoothPortal(href) {
     /* ignore */
   }
 
-  // จังหวะที่ 1 (0 → 330ms): ดึงตู้ลอยเข้ากลางจออย่างนุ่มนวลพร้อมแสงเรืองในช่องม่าน
+  // จังหวะที่ 1 (0 → 330ms): ดึงโมเดล 3D ลอยเข้ากลางจออย่างนุ่มนวล
   requestAnimationFrame(() => {
     portal.classList.add('is-stage1');
     cloneRig.style.transition = 'transform 0.36s cubic-bezier(0.22, 1, 0.36, 1)';
-    cloneRig.style.transform = `translate3d(${(dx * 0.88).toFixed(1)}px, ${(dy * 0.88).toFixed(1)}px, 0) scale(1.55)`;
+    cloneRig.style.transform = `translate3d(${(dx * 0.88).toFixed(1)}px, ${(dy * 0.88).toFixed(1)}px, 0) scale(1.52)`;
   });
 
-  // จังหวะที่ 2 (340 → 940ms): ซูมพุ่งนุ่ม ๆ ทะลุซุ้มผ้าม่านเข้าไปด้านในตู้ Photo Booth
+  // จังหวะที่ 2 (340 → 940ms): ซูมพุ่งนุ่ม ๆ เข้าไปในหน้าจอ/ซุ้มตู้ของโมเดล 3D
   setTimeout(() => {
     portal.classList.add('is-stage2');
     cloneRig.style.transition = 'transform 0.62s cubic-bezier(0.55, 0.05, 0.82, 0.42), opacity 0.25s ease-in 0.4s';
-    cloneRig.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(10.5)`;
+    cloneRig.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(10.2)`;
   }, 340);
 
-  // จังหวะที่ 3 (740 → 970ms): แสงสตูดิโอสว่างคลุมเต็มจอแล้วพาเข้าหน้า /booth ไร้รอยต่อ
+  // จังหวะที่ 3 (730 → 970ms): แสงสตูดิโอสว่างคลุมเต็มจอแล้วสลับหน้าไร้รอยต่อ
   setTimeout(() => {
     portal.classList.add('is-bloom');
   }, 730);
@@ -204,48 +207,51 @@ function launchBoothPortal(href) {
   }, 980);
 }
 
-function initBoothModel3D() {
-  const card = $('#boothMenuCard');
-  const rig = $('#boothKioskRig');
-  const shadow = $('#boothKioskShadow');
-  if (!card || !rig) return;
+function initAll3DCards() {
+  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  $$('[data-portal-card]').forEach((card) => {
+    const rig = card.querySelector('[data-tilt-rig]');
+    const shadow = card.querySelector('[data-tilt-shadow]');
 
-  card.addEventListener('click', (e) => {
-    // รองรับ Ctrl/Cmd/Shift-click หรือคลิกกลางเพื่อเปิดแท็บใหม่ตามปกติ
-    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    e.preventDefault();
-    launchBoothPortal(card.getAttribute('href') || '/booth');
-  });
+    // รองรับทั้งการ์ดที่เป็น <a href="..."> ทั้งใบ และการกดลิงก์ย่อย [data-portal-link] ภายใน์การ์ดจอทีวี
+    card.addEventListener('click', (e) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const link = card.matches('a[href]') ? card : e.target.closest('a[data-portal-link]');
+      if (!link) return;
+      e.preventDefault();
+      launchModelPortal(card, link.getAttribute('href'));
+    });
 
-  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    if (reduced || !rig) return;
 
-  card.addEventListener('pointermove', (e) => {
-    if (e.pointerType === 'touch' || portalBusy) return;
-    const r = card.getBoundingClientRect();
-    if (!r.width || !r.height) return;
-    const nx = ((e.clientX - r.left) / r.width) * 2 - 1;
-    const ny = ((e.clientY - r.top) / r.height) * 2 - 1;
-    rig.classList.add('is-tilting');
-    rig.style.setProperty('--ry', `${(nx * 13).toFixed(2)}deg`);
-    rig.style.setProperty('--rx', `${(-ny * 9).toFixed(2)}deg`);
-    rig.style.setProperty('--ty', '-7px');
-    rig.style.setProperty('--sc', '1.05');
-    if (shadow) shadow.style.setProperty('--sx', `${(-nx * 10).toFixed(1)}px`);
-  });
+    card.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'touch' || portalBusy) return;
+      const r = card.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      const nx = ((e.clientX - r.left) / r.width) * 2 - 1;
+      const ny = ((e.clientY - r.top) / r.height) * 2 - 1;
+      rig.classList.add('is-tilting');
+      rig.style.setProperty('--ry', `${(nx * 13).toFixed(2)}deg`);
+      rig.style.setProperty('--rx', `${(-ny * 9).toFixed(2)}deg`);
+      rig.style.setProperty('--ty', '-7px');
+      rig.style.setProperty('--sc', '1.05');
+      if (shadow) shadow.style.setProperty('--sx', `${(-nx * 10).toFixed(1)}px`);
+    });
 
-  card.addEventListener('pointerleave', () => {
-    rig.classList.remove('is-tilting');
-    rig.style.setProperty('--ry', '0deg');
-    rig.style.setProperty('--rx', '0deg');
-    rig.style.setProperty('--ty', '0px');
-    rig.style.setProperty('--sc', '1');
-    if (shadow) shadow.style.setProperty('--sx', '0px');
+    card.addEventListener('pointerleave', () => {
+      rig.classList.remove('is-tilting');
+      rig.style.setProperty('--ry', '0deg');
+      rig.style.setProperty('--rx', '0deg');
+      rig.style.setProperty('--ty', '0px');
+      rig.style.setProperty('--sc', '1');
+      if (shadow) shadow.style.setProperty('--sx', '0px');
+    });
   });
 }
 
-window.addEventListener('pageshow', cleanupBoothPortal);
+window.addEventListener('pageshow', cleanupMenuPortals);
 applyBranding();
-initBoothModel3D();
+initAll3DCards();
 tickClock();
 setInterval(tickClock, 10_000);
 renderShortcuts();
